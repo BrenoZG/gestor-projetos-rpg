@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   CAPACIDADES,
   ESTILOS_ARQUITETURAIS,
+  FASES_PROJETO,
   LIMITES_MISSAO,
+  PRIORIDADES,
+  ROTULOS_FASE,
+  ROTULOS_PRIORIDADE,
   ROTULOS_CAPACIDADE,
   ROTULOS_ESTILO,
   ROTULOS_STATUS,
@@ -12,6 +16,8 @@ import {
   TIPOS_PROJETO,
   ehCapacidade,
   ehEstiloArquitetural,
+  ehFaseProjeto,
+  ehPrioridade,
   ehStatusMissao,
   ehTipoProjeto,
 } from '@/dominio/missoes/campos';
@@ -34,16 +40,21 @@ describe('LIMITES_MISSAO', () => {
   });
 });
 
-describe('tipo do projeto (RN-15)', () => {
-  it('tem Desenvolvimento e Geral, nessa ordem', () => {
-    expect(TIPOS_PROJETO).toEqual(['dev', 'geral']);
+describe('tipo do projeto (RN-15, D4)', () => {
+  it('tem Software, Conteúdo, Serviço e Geral, nessa ordem', () => {
+    expect(TIPOS_PROJETO).toEqual(['dev', 'conteudo', 'servico', 'geral']);
   });
 
   it('tem rótulo para cada tipo', () => {
-    expect(ROTULOS_TIPO).toEqual({ dev: 'Desenvolvimento', geral: 'Geral' });
+    expect(ROTULOS_TIPO).toEqual({
+      dev: 'Software',
+      conteudo: 'Conteúdo',
+      servico: 'Serviço para cliente',
+      geral: 'Geral',
+    });
   });
 
-  it.each(['dev', 'geral'])('reconhece "%s"', (valor) => {
+  it.each(['dev', 'conteudo', 'servico', 'geral'])('reconhece "%s"', (valor) => {
     expect(ehTipoProjeto(valor)).toBe(true);
   });
 
@@ -141,5 +152,46 @@ describe('capacidades', () => {
 
   it.each(['Autenticação', 'blockchain', ''])('rejeita "%s"', (valor) => {
     expect(ehCapacidade(valor)).toBe(false);
+  });
+});
+
+describe('fase do projeto (D3)', () => {
+  it('tem as sete fases, na ordem das colunas do Quadro', () => {
+    expect(FASES_PROJETO).toEqual([
+      'ideia',
+      'desenho',
+      'desenvolvimento',
+      'pronto',
+      'em_producao',
+      'pausado',
+      'encerrado',
+    ]);
+  });
+
+  it('tem rótulo para cada fase', () => {
+    expect(Object.keys(ROTULOS_FASE)).toEqual([...FASES_PROJETO]);
+    expect(ROTULOS_FASE.em_producao).toBe('Em produção');
+  });
+
+  it.each(['ideia', 'em_producao'])('reconhece "%s"', (valor) => {
+    expect(ehFaseProjeto(valor)).toBe(true);
+  });
+
+  it.each(['backlog', 'Ideia', ''])('rejeita "%s"', (valor) => {
+    expect(ehFaseProjeto(valor)).toBe(false);
+  });
+});
+
+describe('prioridade (D5)', () => {
+  it('vai da mais alta para a mais baixa, com rótulos', () => {
+    expect(PRIORIDADES).toEqual(['alta', 'media', 'baixa']);
+    expect(ROTULOS_PRIORIDADE).toEqual({ alta: 'Alta', media: 'Média', baixa: 'Baixa' });
+  });
+
+  it.each([
+    ['alta', true],
+    ['urgente', false],
+  ])('ehPrioridade("%s") é %s', (valor, esperado) => {
+    expect(ehPrioridade(valor)).toBe(esperado);
   });
 });
