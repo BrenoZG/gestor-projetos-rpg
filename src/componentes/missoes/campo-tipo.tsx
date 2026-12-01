@@ -7,8 +7,10 @@ import { MensagemErroCampo } from './mensagem-erro-campo';
 
 /** O critério do tipo (RN-15), dito na própria opção para a escolha não depender de memória. */
 const EXPLICACOES: Readonly<Record<TipoProjeto, string>> = {
-  dev: 'O resultado é código que você mantém: stacks, arquitetura e Rank.',
-  geral: 'Ideias e projetos fora da programação: venda, conteúdo, serviço.',
+  dev: 'O resultado é código que você mantém: stacks e arquitetura.',
+  conteudo: 'Vídeos, posts, aulas e outras criações para publicar.',
+  servico: 'Trabalho feito para um cliente, com entrega combinada.',
+  geral: 'Qualquer outro projeto: ideia, estudo, organização.',
 };
 
 /**

@@ -20,14 +20,59 @@ export const LIMITES_MISSAO = {
   tituloLink: { maximo: 80 },
 } as const;
 
-/** Tipos de projeto (RN-15): Desenvolvimento tem a parte técnica e o Rank; Geral, não. */
-export const TIPOS_PROJETO = ['dev', 'geral'] as const;
+/**
+ * Tipos de trabalho (RN-15, D4). Só Software (`dev`, nome antigo no banco) tem
+ * a parte técnica; os outros não têm nenhuma.
+ */
+export const TIPOS_PROJETO = ['dev', 'conteudo', 'servico', 'geral'] as const;
 
 export type TipoProjeto = (typeof TIPOS_PROJETO)[number];
 
 export const ROTULOS_TIPO: Readonly<Record<TipoProjeto, string>> = {
-  dev: 'Desenvolvimento',
+  dev: 'Software',
+  conteudo: 'Conteúdo',
+  servico: 'Serviço para cliente',
   geral: 'Geral',
+};
+
+/**
+ * Fases de vida do projeto (D3), na ordem das colunas do Quadro. O `status`
+ * antigo é derivado delas no banco (trigger `projetos_a_fase_e_status`).
+ */
+export const FASES_PROJETO = [
+  'ideia',
+  'desenho',
+  'desenvolvimento',
+  'pronto',
+  'em_producao',
+  'pausado',
+  'encerrado',
+] as const;
+
+export type FaseProjeto = (typeof FASES_PROJETO)[number];
+
+export const ROTULOS_FASE: Readonly<Record<FaseProjeto, string>> = {
+  ideia: 'Ideia',
+  desenho: 'Desenho',
+  desenvolvimento: 'Desenvolvimento',
+  pronto: 'Pronto',
+  em_producao: 'Em produção',
+  pausado: 'Pausado',
+  encerrado: 'Encerrado',
+};
+
+/** Fases em que o trabalho terminou: o item sai de Hoje e não conta como atrasado. */
+export const FASES_TERMINADAS: ReadonlySet<FaseProjeto> = new Set(['pronto', 'em_producao', 'encerrado']);
+
+/** Prioridade (D5), da mais alta para a mais baixa. */
+export const PRIORIDADES = ['alta', 'media', 'baixa'] as const;
+
+export type Prioridade = (typeof PRIORIDADES)[number];
+
+export const ROTULOS_PRIORIDADE: Readonly<Record<Prioridade, string>> = {
+  alta: 'Alta',
+  media: 'Média',
+  baixa: 'Baixa',
 };
 
 /** Na ordem das colunas do Quadro. */
@@ -111,10 +156,30 @@ export type DadosMissao = {
  * Confere se um texto é um dos tipos de projeto (valor vindo de formulário ou do banco).
  *
  * @param valor - Texto a conferir.
- * @returns `true` se for `dev` ou `geral`.
+ * @returns `true` se estiver em {@link TIPOS_PROJETO}.
  */
 export function ehTipoProjeto(valor: string): valor is TipoProjeto {
   return (TIPOS_PROJETO as readonly string[]).includes(valor);
+}
+
+/**
+ * Confere se um texto é uma das fases do projeto (valor vindo de formulário ou do banco).
+ *
+ * @param valor - Texto a conferir.
+ * @returns `true` se estiver em {@link FASES_PROJETO}.
+ */
+export function ehFaseProjeto(valor: string): valor is FaseProjeto {
+  return (FASES_PROJETO as readonly string[]).includes(valor);
+}
+
+/**
+ * Confere se um texto é uma das prioridades (valor vindo de formulário ou do banco).
+ *
+ * @param valor - Texto a conferir.
+ * @returns `true` se for `alta`, `media` ou `baixa`.
+ */
+export function ehPrioridade(valor: string): valor is Prioridade {
+  return (PRIORIDADES as readonly string[]).includes(valor);
 }
 
 /**
