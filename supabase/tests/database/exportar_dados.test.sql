@@ -147,7 +147,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 select is(
   public.exportar_dados(),
   jsonb_build_object(
-    'personagem', null, 'projetos', '[]'::jsonb, 'stacks', '[]'::jsonb, 'projeto_stacks', '[]'::jsonb,
+    'personagem', null, 'clientes', '[]'::jsonb, 'projetos', '[]'::jsonb, 'stacks', '[]'::jsonb, 'projeto_stacks', '[]'::jsonb,
     'tags', '[]'::jsonb, 'projeto_tags', '[]'::jsonb, 'projeto_links', '[]'::jsonb,
     'atualizacoes', '[]'::jsonb, 'eventos_xp', '[]'::jsonb
   ),
