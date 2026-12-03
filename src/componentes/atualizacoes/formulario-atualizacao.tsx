@@ -133,7 +133,7 @@ export function FormularioAtualizacao({
           className={`${CLASSES_CAMPO} resize-y`}
         />
         <p id={id('descricao-ajuda')} className={CLASSES_AJUDA}>
-          O que foi feito · {numero.format(valores.descricao.length)} de{' '}
+          Detalhes · {numero.format(valores.descricao.length)} de{' '}
           {numero.format(LIMITES_ATUALIZACAO.descricao.maximo)}
         </p>
         {erros.descricao && <MensagemErroCampo id={id('descricao-erro')} mensagem={erros.descricao} />}

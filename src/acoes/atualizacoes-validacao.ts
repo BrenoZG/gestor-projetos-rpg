@@ -18,7 +18,7 @@ const { titulo, descricao } = LIMITES_ATUALIZACAO;
 
 const MENSAGENS = {
   titulo: `O título precisa ter de ${titulo.minimo} a ${titulo.maximo} caracteres.`,
-  descricaoVazia: 'Descreva o que foi feito.',
+  descricaoVazia: 'Descreva a tarefa.',
   descricaoLonga: 'A descrição aceita até 5.000 caracteres.',
   missao: 'Escolha um dos seus projetos.',
 } as const;

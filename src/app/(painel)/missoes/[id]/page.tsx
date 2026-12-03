@@ -37,7 +37,7 @@ function detalheDaExclusao(quantidadeAtualizacoes: number): string {
   const atualizacoes =
     quantidadeAtualizacoes === 0
       ? ''
-      : ` e ${quantidadeAtualizacoes} ${quantidadeAtualizacoes === 1 ? 'atualização' : 'atualizações'}`;
+      : ` e ${quantidadeAtualizacoes} ${quantidadeAtualizacoes === 1 ? 'tarefa' : 'tarefas'}`;
   return `O projeto, os vínculos com stacks e tags, os links${atualizacoes} serão apagados. Esta ação não pode ser desfeita.`;
 }
 

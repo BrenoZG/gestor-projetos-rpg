@@ -33,7 +33,7 @@ function textoDoSucesso(nome: string, resumo: ResumoDoArquivo | null): string {
 
 /**
  * Aviso de sucesso: o verde fica na borda e no ícone (3:1 de componente), o
- * texto usa `texto`, como no aviso de recompensa; ícone e texto dizem o resultado.
+ * texto usa `texto`, como nos outros avisos; ícone e texto dizem o resultado.
  */
 function AvisoSucesso({ texto }: { texto: string }) {
   return (
