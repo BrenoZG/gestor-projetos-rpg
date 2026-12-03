@@ -29,7 +29,7 @@ async function cadastrarComTags(pagina: Page, tags: string[]): Promise<string> {
     await campoTags.fill(tag);
     await campoTags.press('Enter');
   }
-  await pagina.getByRole('button', { name: 'Registrar projeto' }).click();
+  await pagina.getByRole('button', { name: 'Criar projeto' }).click();
   await pagina.waitForURL(/\/missoes\/[0-9a-f-]{36}$/);
   return pagina.url();
 }
@@ -132,9 +132,16 @@ test.describe('Página Tags (RF-27 a RF-29, RN-19)', () => {
 
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Tags' }).click();
+    // No celular, Tags fica em Configurações ("Mais" na barra inferior).
+    const barra = page.getByRole('navigation', { name: 'Principal' });
+    await barra.getByRole('link', { name: 'Mais' }).click();
+    await page.waitForURL('/configuracoes');
+    await page.getByRole('main').getByRole('link', { name: 'Gerenciar tags' }).click();
     await page.waitForURL('/tags');
-    await expect(page.getByRole('link', { name: 'Tags' })).toHaveAttribute('aria-current', 'page');
+    await expect(barra.getByRole('link', { name: 'Mais' }), 'Tags conta como "Mais"').toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'sem rolagem horizontal em 360 px',

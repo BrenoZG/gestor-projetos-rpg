@@ -58,10 +58,11 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
     await expect(page.getByRole('group', { name: 'Estilo arquitetural' })).toHaveCount(0);
     await semViolacoes(page, 'cadastro Geral com link');
 
-    await page.getByRole('button', { name: 'Registrar projeto' }).click();
+    await page.getByRole('button', { name: 'Criar projeto' }).click();
     await expect(page).toHaveURL(/\/missoes\/[0-9a-f-]{36}$/);
-    await expect(page.getByText('Geral · Backlog')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Cálculo do Rank' })).toHaveCount(0);
+    await expect(page.locator('article header').getByText('Geral', { exact: true })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Fase' })).toHaveValue('ideia');
+    await expect(page.getByRole('heading', { name: 'Parte técnica' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Estrutura e arquitetura' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tags' }).getByText('Renda extra')).toBeVisible();
     await expect(page.getByText('revenda', { exact: true }), 'tag repetida vira uma só (RN-05)').toHaveCount(
@@ -73,15 +74,18 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(link).toContainText('YouTube');
-    await semViolacoes(page, 'ficha Geral');
+    await semViolacoes(page, 'detalhe Geral');
     const urlMissao = page.url();
 
-    await page.goto('/');
-    const cartao = coluna(page, 'Backlog')
+    await page.goto('/projetos');
+    const cartao = coluna(page, 'Ideia')
       .getByRole('listitem')
       .filter({ has: page.getByRole('link', { name: new RegExp(nome) }) });
     await expect(cartao).toContainText('Geral');
-    await expect(cartao.getByRole('img', { name: /Rank do Projeto/ }), 'Geral não tem Rank').toHaveCount(0);
+    await expect(
+      cartao.getByRole('list', { name: 'Ferramentas' }),
+      'Geral mostra ferramentas, não stacks',
+    ).toBeAttached();
 
     await page.goto(urlMissao);
     await excluirMissaoAberta(page);
@@ -90,7 +94,7 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
   test('recusa link que não é https e não grava nada (RN-17)', async ({ page }) => {
     const nome = nomeUnico('Link perigoso');
     await preencherGeral(page, { nome, tags: [], links: [{ url: 'javascript:alert(1)' }] });
-    await page.getByRole('button', { name: 'Registrar projeto' }).click();
+    await page.getByRole('button', { name: 'Criar projeto' }).click();
 
     await expect(
       page.getByText('Link 1: o endereço precisa começar com https:// e ser válido.'),
@@ -100,13 +104,11 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
       'foco no link inválido',
     ).toBeFocused();
     await expect(page).toHaveURL(/\/missoes\/nova$/);
-    await page.goto('/');
+    await page.goto('/projetos');
     await expect(page.getByRole('link', { name: new RegExp(nome) })).toHaveCount(0);
   });
 
-  test('trocar de Desenvolvimento para Geral pede confirmação e apaga a parte técnica (RN-16)', async ({
-    page,
-  }) => {
+  test('trocar de Software para Geral pede confirmação e apaga a parte técnica (RN-16)', async ({ page }) => {
     const nome = nomeUnico('Projeto que vira Geral');
     await cadastrarMissao(page, { nome, stacks: 'Python,' });
     const urlMissao = page.url();
@@ -115,7 +117,7 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
     await page.getByRole('radio', { name: /^Geral/ }).check();
     await expect(
       page.getByText(
-        'Ao salvar como Geral, o estilo, as capacidades e a arquitetura deste projeto serão apagados.',
+        'Ao salvar com este tipo, o estilo, as capacidades e a arquitetura deste projeto serão apagados.',
       ),
     ).toBeVisible();
     const salvar = page.getByRole('button', { name: 'Salvar alterações' });
@@ -124,7 +126,7 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
     await salvar.click();
 
     await expect(page).toHaveURL(urlMissao);
-    await expect(page.getByText('Geral · Backlog')).toBeVisible();
+    await expect(page.locator('article header').getByText('Geral', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Estrutura e arquitetura' })).toHaveCount(0);
     // Dentro da seção: o Next mantém a tela de edição anterior no DOM, oculta, com o chip "Python".
     await expect(
@@ -135,7 +137,7 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
     await excluirMissaoAberta(page);
   });
 
-  test('no celular (360 px), cadastro com link e ficha Geral não rolam na horizontal', async ({ page }) => {
+  test('no celular (360 px), cadastro com link e detalhe Geral não rolam na horizontal', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     const semRolagemHorizontal = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -146,9 +148,9 @@ test.describe('Tipos de projeto, tags e links (RF-23 a RF-26)', () => {
       links: [{ url: `https://drive.google.com/file/d/${'x'.repeat(120)}`, titulo: 'Roteiro no Drive' }],
     });
     expect(await semRolagemHorizontal(), 'cadastro').toBe(true);
-    await page.getByRole('button', { name: 'Registrar projeto' }).click();
+    await page.getByRole('button', { name: 'Criar projeto' }).click();
     await expect(page).toHaveURL(/\/missoes\/[0-9a-f-]{36}$/);
-    expect(await semRolagemHorizontal(), 'ficha').toBe(true);
+    expect(await semRolagemHorizontal(), 'detalhe').toBe(true);
 
     await excluirMissaoAberta(page);
   });
