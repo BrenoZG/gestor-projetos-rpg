@@ -1,5 +1,7 @@
 # Gamificação — regras e fórmulas
 
+> **Histórico (fora de uso desde a 2.0).** O Painel de Trabalho e Gestão tirou o jogo da interface ([ADR-0012](adr/0012-painel-de-gestao-sem-gamificacao.md)). As tabelas e funções de XP continuam no banco, sem uso, só para permitir o rollback à v1.0.2, e saem na Fase 3. As regras abaixo descrevem a 1.x; nenhum requisito ativo depende delas.
+
 > Fonte da verdade numérica das RN-06 a RN-13 de [`requisitos.md`](requisitos.md). Os valores vivem num **único módulo de configuração** do domínio (`src/dominio/gamificacao/xp.ts`, desde o M3). Os números desta página foram calculados pela mesma fórmula, não digitados à mão.
 
 ## 1. Rank do Projeto — RN-14

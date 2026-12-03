@@ -1,6 +1,6 @@
 # Modelo de dados
 
-> **Estado:** migrations versionadas em `supabase/migrations/`. Implementado: `personagem` (M1a), `projetos`, `stacks`, `projeto_stacks`, o trigger de datas (M1b); `estilo_arquitetural`, `capacidades` e a função `salvar_missao_v2` (M1c). A `dificuldade` e a `salvar_missao` do M1b saíram na migration `contrair_dificuldade`; `atualizacoes` (M2); `projetos.tipo`, `tags`, `projeto_tags`, `projeto_links` e a função `salvar_missao_v3` (requisitos 1.4, migration `tipos_tags_links`); a `salvar_missao_v2` e o padrão de `estilo_arquitetural` saíram na migration `contrair_tipos`; a função `renomear_tag` e a exclusão de tag sem uso (requisitos 1.5, migration `renomear_tags`); `eventos_xp`, o trigger de revogação e as funções `salvar_missao_v4`, `criar_atualizacao`, `mudar_status_missao`, `mudar_status_atualizacao` e `resumo_xp` (M3, migration `criar_eventos_xp`). A `salvar_missao_v3` saiu na migration `contrair_salvar_missao_v3`. A função `exportar_dados` (M6, migration `exportar_dados`).
+> **Estado:** migrations versionadas em `supabase/migrations/`. Implementado: `personagem` (M1a), `projetos`, `stacks`, `projeto_stacks`, o trigger de datas (M1b); `estilo_arquitetural`, `capacidades` e a função `salvar_missao_v2` (M1c). A `dificuldade` e a `salvar_missao` do M1b saíram na migration `contrair_dificuldade`; `atualizacoes` (M2); `projetos.tipo`, `tags`, `projeto_tags`, `projeto_links` e a função `salvar_missao_v3` (requisitos 1.4, migration `tipos_tags_links`); a `salvar_missao_v2` e o padrão de `estilo_arquitetural` saíram na migration `contrair_tipos`; a função `renomear_tag` e a exclusão de tag sem uso (requisitos 1.5, migration `renomear_tags`); `eventos_xp`, o trigger de revogação e as funções `salvar_missao_v4`, `criar_atualizacao`, `mudar_status_missao`, `mudar_status_atualizacao` e `resumo_xp` (M3, migration `criar_eventos_xp`). A `salvar_missao_v3` saiu na migration `contrair_salvar_missao_v3`. A função `exportar_dados` (M6, migration `exportar_dados`). **2.0:** `clientes`, as colunas de fase, prioridade, prazo e foco de hoje, os triggers de fase ↔ status e de limite de fixados e a função `salvar_missao_v5` (migration `painel_v2_gestao`, ADR-0012). Desde a 2.0, `personagem`, `eventos_xp` e as funções de XP continuam no banco **sem uso pela interface**, para o rollback à v1; saem na Fase 3.
 >
 > Modelo **transacional normalizado (3FN)**: o sistema grava e consulta registros individuais; não há camada analítica separada.
 
@@ -97,6 +97,51 @@ erDiagram
 
 ## 2. Dicionário de dados
 
+### Painel v2 (2.0) — o que a migration `painel_v2_gestao` acrescenta
+
+Migration só de **expansão** (ADR-0012): a v1.0.2 continua funcionando sobre o mesmo banco, porque a fase e o status andam juntos por trigger.
+
+#### `clientes` — grão: 1 linha por Cliente
+| Coluna | Tipo | Regra |
+|---|---|---|
+| `id` | `uuid` PK | `gen_random_uuid()` |
+| `user_id` | `uuid` FK | dono; `default auth.uid()`; base do RLS |
+| `nome` | `text` | 2–120, sem espaços nas pontas |
+| `nome_normalizado` | `text` | gerada: `lower(btrim(nome))`; `UNIQUE (user_id, nome_normalizado)` |
+| `empresa` | `text` | opcional, 1–120 |
+| `contato` | `text` | opcional, 3–254 (e-mail ou telefone). **Dado pessoal** (RN-22): nunca em log; mascarado nas listas |
+| `observacoes` | `text` | opcional, até 1.000, não só espaços |
+| `criado_em`, `atualizado_em` | `timestamptz` | automáticos (trigger `clientes_registrar_atualizacao`) |
+
+Sem CPF, RG nem endereço (minimização, LGPD). **Privilégios:** `authenticated` lê e apaga os próprios e cria ou altera só `nome`, `empresa`, `contato` e `observacoes`; RLS com uma política por operação. `anon` sem acesso.
+
+#### Colunas novas em `projetos`
+| Coluna | Tipo | Regra |
+|---|---|---|
+| `fase` | `text` | `NOT NULL DEFAULT 'ideia'`; `CHECK` nas 7 fases (RF-30) |
+| `fase_alterada_em` | `timestamptz` | gravada pelo trigger a cada mudança de fase |
+| `prioridade` | `text` | `alta`, `media` (padrão) ou `baixa` (RF-31) |
+| `prazo` | `date` | opcional; dia de calendário, sem hora (RN-23 compara no fuso de São Paulo) |
+| `fixado_hoje` | `boolean` | `DEFAULT false` (RF-34) |
+| `cliente_id` | `uuid` FK | opcional; `clientes(id) ON DELETE SET NULL` (RN-22) |
+
+`tipo` passa a aceitar `dev`, `conteudo`, `servico` e `geral`; o `CHECK projetos_campos_por_tipo` exige a parte técnica só em `dev`.
+
+#### Colunas novas em `atualizacoes`
+`prioridade`, `prazo` e `fixado_hoje`, com as mesmas regras dos projetos.
+
+#### Triggers (os `BEFORE` disparam em ordem alfabética)
+- `projetos_a_fase_e_status` → `sincronizar_fase_e_status()` (RN-20): fase → status (Ideia, Desenho, Pausado → `backlog`; Desenvolvimento → `desenvolvimento`; Pronto, Em produção, Encerrado → `concluido`); só o status mudou (v1) → fase Ideia, Desenvolvimento ou Pronto. Grava `fase_alterada_em`. Projeto em fase terminada sai de Hoje (`fixado_hoje := false`). O "a" no nome faz este trigger rodar antes de `projetos_registrar_datas`, que grava as datas do status.
+- `projetos_cliente_do_dono` → `conferir_cliente_do_projeto()`: o cliente precisa ser do mesmo dono; senão `P0002`.
+- `atualizacoes_desafixar_ao_concluir`: tarefa concluída sai de Hoje.
+- `projetos_limite_fixados` e `atualizacoes_limite_fixados` → `conferir_limite_fixados()` (RN-21): com `pg_advisory_xact_lock` por usuário (dois pedidos ao mesmo tempo não passam juntos do limite), conta os fixados nas duas tabelas e recusa o 6º com o SQLSTATE próprio `GF001`.
+
+#### Função `salvar_missao_v5`
+Igual à `salvar_missao_v4`, **sem XP** e com `p_fase` (exigida no cadastro, ignorada na edição), `p_prioridade`, `p_prazo` e `p_cliente_id`. Em tipo sem parte técnica, descarta estilo, capacidades e arquitetura. `SECURITY INVOKER`, sob o RLS. Erros: os da v4 e `P0002` para cliente de outro usuário ou inexistente. A `salvar_missao_v4` continua no banco para a v1 até a Fase 3.
+
+#### Grão do que a tela Hoje lê
+Um item por projeto **ou** tarefa aberta; a tela junta as duas listas em memória (`montarHoje`), sem JOIN que multiplique linhas. O limite de 5 fixados é uma soma das duas tabelas, nunca uma contagem depois de JOIN.
+
 ### `personagem` — grão: 1 linha por usuário
 | Coluna | Tipo | Regra |
 |---|---|---|
@@ -116,7 +161,7 @@ erDiagram
 | `user_id` | `uuid` FK | dono; base do RLS |
 | `nome` | `text` | 3–80 caracteres |
 | `nome_normalizado` | `text` | `lower(trim(nome))`; `UNIQUE (user_id, nome_normalizado)` |
-| `tipo` | `text` | `NOT NULL DEFAULT 'dev'`; `CHECK (tipo IN ('dev','geral'))` (RN-15, ADR-0010) |
+| `tipo` | `text` | `NOT NULL DEFAULT 'dev'`; `CHECK (tipo IN ('dev','conteudo','servico','geral'))` (RN-15, ADR-0010; quatro tipos desde a 2.0) |
 | `descricao` | `text` | 1–2.000 |
 | `arquitetura` | `text` | nula em `geral`; em `dev`, 1–20.000 e não só espaços (`CHECK`) |
 | `estilo_arquitetural` | `text` | nulo em `geral`; `CHECK` nos 7 estilos da RN-14. Sem `DEFAULT`: a Missão `dev` informa o estilo |
@@ -172,7 +217,7 @@ Cria (`p_id` nulo) ou altera uma Missão com tipo, stacks ou ferramentas, tags e
 Renomeia uma tag do usuário (`p_id`) para `p_nome` (sem espaços nas pontas). Se o nome novo já é de outra tag do usuário (comparação da RN-05), devolve o conflito sem mudar nada; com `p_juntar`, **numa transação**, passa os vínculos para a tag existente (`on conflict do nothing` descarta o vínculo repetido), dá a ela a grafia digitada e exclui a tag renomeada (RN-19). Devolve uma linha `(resultado, projetos, destino)`: `resultado` é `renomeada`, `conflito` ou `juntada`; `projetos`, quantas Missões tinham a tag; `destino`, a grafia final (no conflito, a da tag existente). Trava as duas tags com `for update`. `SECURITY INVOKER`, sob o RLS. Erros: `P0002` tag inexistente ou de outro usuário · `23514` nome fora da regra (CHECK da tabela).
 
 ### Função `exportar_dados`
-Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personagem` (objeto ou nulo) e uma lista por tabela (`projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`, `eventos_xp`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão.
+Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personagem` (objeto ou nulo) e uma lista por tabela (`clientes` desde a 2.0, `projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`, `eventos_xp`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão. **2.0:** `versao_formato` 2 (`clientes` e as colunas novas; ADR-0012); o `formato` continua `gestor-projetos-rpg/export`, porque é contrato de dados, não marca.
 
 ### `atualizacoes` — grão: 1 linha por Atualização
 | Coluna | Tipo | Regra |
