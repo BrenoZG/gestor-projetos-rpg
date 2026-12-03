@@ -1,6 +1,8 @@
-# Especificação de Requisitos — Gestor de Projetos
+# Especificação de Requisitos — Painel de Trabalho e Gestão
 
-> Versão 1.10 · baseline da v1. Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+> Versão 2.0 · Fase 1 da v2 (ADR-0012). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+>
+> **2.0 (2026-12-03, Painel v2 — Fase 1):** o Gestor de Projetos vira **Painel de Trabalho e Gestão** (ADR-0012). A interface deixa de ter jogo: **saem** XP, níveis, medalhas, Rank do Projeto e do Aventureiro, Classes, Maestria e Domínio, a Ficha, o atalho `C`, a cinemática e a Janela do Sistema (RF-12, RF-15 a RF-19, RN-06 a RN-14 e RN-18 ficam **retirados**; as tabelas continuam no banco até a Fase 3, sem uso pela interface). **Entram** as fases do projeto (RF-30, RN-20), prioridade e prazo em projetos e tarefas (RF-31), quatro tipos (RF-23 revisto), clientes (RF-32, RN-22) e a tela Hoje como início (RF-33, RF-34, RN-21, RN-23). Na interface, Missão é **Projeto** e Atualização é **Tarefa**; no código e no banco os nomes não mudam. O Quadro (RF-20) e a Lista (RF-22) passam a ser por fase, e o filtro por Rank (RF-21) vira filtro por prioridade. RNF-03: a rolagem horizontal é permitida só dentro do Quadro e da Lista (conteúdo em duas dimensões); a página nunca rola na horizontal. RNF-02 sobe para WCAG 2.2 AA. Origem: proposta do Painel v2 aprovada pelo dono em 2026-12-01.
 >
 > **1.10 (2026-10-31, M6):** o export (RF-14) fica na seção Backup da Ficha e baixa `gestor-projetos-AAAA-MM-DD.json` (data de São Paulo) com as linhas do usuário de todas as tabelas, cada uma numa lista com os ids preservados, dentro de um envelope com a versão do formato. O arquivo não traz o e-mail nem o login do GitHub (minimização, LGPD), as colunas que o banco recalcula, os valores derivados (nível, Rank, totais) nem as preferências guardadas no navegador. Importar o arquivo de volta fica fora da v1. Critérios de aceite na §8. Origem: proposta do M6 aprovada pelo dono.
 >
@@ -109,13 +111,18 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RF-20 | O sistema deve permitir mover um Projeto entre as colunas do Quadro sem abrir a edição: arrastando o cartão (mouse ou toque) ou pelo botão "Mover", que funciona só com o teclado (WCAG 2.5.7), conforme RN-02. | Must |
 | RF-21 | O sistema deve filtrar os Projetos do Quadro por texto (no nome e na descrição, sem diferenciar maiúsculas nem acentos), por stack e por Rank do Projeto, com todos os filtros combinados; os filtros ficam na URL. | Should |
 | RF-22 | O sistema deve oferecer a visão Lista: uma tabela com todos os Projetos (nome, status, Rank, pontos, stacks e última edição), ordenada pela última edição, mais recente primeiro, com os mesmos filtros do RF-21. | Should |
-| RF-23 | O sistema deve permitir cadastrar Projetos do tipo Desenvolvimento ou Geral, conforme RN-15. | Must |
+| RF-23 | O sistema deve permitir cadastrar Projetos dos tipos Software (`dev`), Conteúdo, Serviço para cliente ou Geral, conforme RN-15 (só Software tem parte técnica). *(revisto na 2.0)* | Must |
 | RF-24 | O sistema deve permitir criar tags durante o cadastro ou a edição de um Projeto e atribuir de 0 a 10 tags a qualquer Projeto. | Should |
 | RF-25 | O sistema deve filtrar o Quadro e a visão Lista por tipo e por tag, combinados com os filtros do RF-21 e guardados na URL. | Should |
 | RF-26 | O sistema deve permitir cadastrar de 0 a 20 links de referência em qualquer Projeto, conforme RN-17, e exibi-los na ficha com o tipo do endereço (YouTube, Instagram, Google Drive ou página), abrindo numa aba nova. | Should |
 | RF-27 | O sistema deve exibir, numa página Tags acessível pelo menu principal, as tags do usuário em ordem alfabética, cada uma com a quantidade de Projetos que a usam; sem tags, a página explica que elas nascem no cadastro ou na edição de um Projeto. | Should |
 | RF-28 | O sistema deve permitir renomear uma tag na própria linha da página Tags (Salvar, Cancelar e Esc), com a mesma regra de nome da criação (1 a 30 caracteres, sem espaços nas pontas); o nome novo vale para todos os Projetos que usam a tag, conforme RN-19. | Should |
 | RF-29 | O sistema deve permitir excluir, com confirmação, uma tag que nenhum Projeto usa. | Should |
+| RF-30 | O sistema deve guardar a fase de cada Projeto — Ideia, Desenho, Desenvolvimento, Pronto, Em produção, Pausado ou Encerrado —, escolhida no cadastro e mudada pelo Quadro e pelo detalhe, conforme RN-20. | Must |
+| RF-31 | O sistema deve permitir dar prioridade (Alta, Média ou Baixa; padrão Média) e prazo opcional (data de 2000 a 2100) a Projetos e Tarefas, e filtrar o Quadro e a Lista por prioridade. | Must |
+| RF-32 | O sistema deve permitir cadastrar, editar e excluir Clientes (nome de 2 a 120 caracteres, único sem diferenciar maiúsculas; empresa, contato e observações opcionais) e ligar cada Projeto a no máximo um Cliente, conforme RN-22. | Must |
+| RF-33 | O sistema deve abrir na tela Hoje, que mostra os itens fixados, os atrasados, os que vencem em breve e os projetos parados, conforme RN-23. | Must |
+| RF-34 | O sistema deve permitir fixar e soltar Projetos e Tarefas abertos no foco de Hoje, conforme RN-21. | Must |
 
 ## 5. Regras de negócio
 
@@ -139,6 +146,10 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RN-16 | O tipo pode ser trocado na edição. De Desenvolvimento para Geral, estilo, capacidades e arquitetura são apagados depois de uma confirmação que avisa a perda; as stacks passam a valer como ferramentas. De Geral para Desenvolvimento, os campos técnicos precisam ser preenchidos. A partir do M3, o XP já concedido fica na trilha em que nasceu. |
 | RN-17 | Link válido: endereço `https://` bem formado, com até 2.000 caracteres e sem usuário ou senha embutidos. O sistema nunca abre o link no servidor; na tela, o link abre numa aba nova sem dar acesso à página de origem. |
 | RN-18 | (M3) Trilha **Produtividade**, só para Projetos Gerais: criar Projeto 10 XP · criar Atualização 5 · concluir Atualização 20 · concluir Projeto `60 × (1 + 0,03 × min(Atualizações concluídas, 20))`, com a trava de 24 h da RN-06d. Mesma curva de níveis da RN-07, sem medalha, título nem Rank. **Domínio por ferramenta**: a regra da RN-10 aplicada às conclusões de Projetos Gerais. Os eventos de Desenvolvimento continuam na trilha Desenvolvedor (RN-06 a RN-10). |
+| RN-20 | A fase e o status de um Projeto andam juntos (compatibilidade com a v1): Ideia, Desenho e Pausado → Backlog; Desenvolvimento → Desenvolvimento; Pronto, Em produção e Encerrado → Concluído. Mudar só o status leva à fase Ideia, Desenvolvimento ou Pronto. Cada mudança de fase grava a data. |
+| RN-21 | No máximo 5 itens fixados em Hoje por usuário, somando Projetos e Tarefas; o 6º é recusado com aviso. Projeto que vai para Pronto, Em produção ou Encerrado e Tarefa concluída saem do foco sozinhos (e não podem ser fixados). |
+| RN-22 | Cliente guarda o mínimo para tocar um trabalho (sem CPF, RG nem endereço). O contato aparece mascarado nas listas (`a***@dominio`, `•••• 1234`) e inteiro só no detalhe; nunca vai para log. Excluir um Cliente deixa os Projetos dele sem cliente. |
+| RN-23 | Na tela Hoje, "hoje" é o dia de São Paulo. Atrasado: prazo antes de hoje. Vencendo: prazo de hoje até 3 dias depois. Parado: Projeto em Desenho ou Desenvolvimento sem edição há 14 dias ou mais. Itens concluídos não aparecem; um item fixado aparece só em "Foco do dia". |
 | RN-19 | Renomear uma tag para um nome que já é de outra tag do usuário (comparação da RN-05) **junta** as duas, depois de uma confirmação que mostra quantos Projetos serão movidos: os Projetos passam para a tag existente, que fica com a grafia digitada; um Projeto que tinha as duas fica com uma só; a tag renomeada deixa de existir. A junção não pode ser desfeita. Trocar só maiúsculas e minúsculas renomeia a mesma tag. |
 
 ## 6. Classes
@@ -159,7 +170,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | ID | Categoria | Requisito |
 |---|---|---|
 | RNF-01 | Segurança | Toda rota exige autenticação. Cadastro público desativado. Acesso validado em três camadas: provedor (cadastro fechado), aplicação (allowlist por ID do GitHub) e banco (RLS `user_id = auth.uid()` em todas as tabelas). |
-| RNF-02 | Acessibilidade | WCAG 2.1 nível AA. Com `prefers-reduced-motion`, toda animação exibe diretamente o estado final. |
+| RNF-02 | Acessibilidade | WCAG 2.2 nível AA (2.1 até a 1.x). Com `prefers-reduced-motion`, toda animação exibe diretamente o estado final. |
 | RNF-03 | Responsividade | Todas as funcionalidades utilizáveis a partir de 360 px de largura, sem rolagem horizontal. |
 | RNF-04 | Desempenho | Listagem de Projetos em até 1 s no p95, com até 500 Projetos e 5.000 Atualizações. |
 | RNF-05 | Datas | Armazenamento em UTC (`timestamptz`); exibição no fuso `America/Sao_Paulo`. |
@@ -370,7 +381,11 @@ Cenário: falha ao gerar
   E nenhum arquivo é baixado
 ```
 
-## 9. Fora de escopo (v1)
+## 9. Fora de escopo
+
+**Na 2.0:** sincronia com as sessões de trabalho locais (Fase 2) · apagar as tabelas do jogo (Fase 3) · mais de um contato por Cliente · documentos do Cliente (CPF, CNPJ, endereço) · tema claro.
+
+**Na v1:**
 
 Importar (restaurar) o arquivo do export · Ideia como entidade própria · multiusuário e compartilhamento · reordenar cartões dentro da mesma coluna · conquistas além de medalhas · anexos e imagens · notificações · integração com GitHub (além do login) · uso offline · tema claro · bônus de Classe · excluir tag em uso · tags em Atualizações · pré-visualização de links (vídeo embutido ou leitura do título) · medalhas, títulos e Rank na trilha Produtividade.
 
@@ -396,4 +411,7 @@ Nenhuma no fechamento da baseline 1.0.
 | RN-14, campos do Projeto (estilo, capacidades, arquitetura obrigatória) | M1c | Unitário (domínio e validação) + pgTAP (CHECKs e `salvar_missao_v4`) + E2E |
 | RF-20, RF-21, RF-22 | M1c | Unitário (filtros) + E2E (mouse, toque emulado, teclado, falha do servidor, URL e axe) |
 | RF-14, RNF-07 (export) | M6 | pgTAP (`exportar_dados`: isolamento, `anon`, 1.500 eventos) + unitário (envelope, nome do arquivo, rota) + E2E (download, conteúdo, falha, teclado, 360 px, axe) |
+| RF-30, RF-31, RF-23 (4 tipos), RN-20 | 2.0 | pgTAP (`painel_v2.test.sql`: trigger fase ↔ status, `salvar_missao_v5`) + unitário (domínio, validação, dados, filtros) + E2E |
+| RF-32, RN-22 | 2.0 | pgTAP (RLS e grants de `clientes`, `on delete set null`) + unitário (validação, máscara) + E2E |
+| RF-33, RF-34, RN-21, RN-23 | 2.0 | pgTAP (limite GF001, soltar ao concluir) + unitário (`montarHoje`) + E2E |
 | RNF-01..06 | Todos | CI + revisão |

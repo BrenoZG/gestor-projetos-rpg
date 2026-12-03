@@ -295,7 +295,7 @@ export function mudarFaseDaMissao(supabase: ClienteSupabase, id: string, fase: F
 }
 
 /**
- * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-22). O banco recusa o
+ * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-34, RN-21). O banco recusa o
  * 6º fixado com `GF001`.
  *
  * @throws {ErroDeMissao} Se a gravação falhar.

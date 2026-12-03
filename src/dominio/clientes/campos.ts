@@ -1,5 +1,5 @@
 /**
- * Campos do Cliente (D6, RF-23). Os mesmos limites estão nos `CHECK`s da
+ * Campos do Cliente (D6, RF-32, RN-22). Os mesmos limites estão nos `CHECK`s da
  * migration `painel_v2_gestao`. O contato é dado pessoal: nunca vai para log, e
  * a lista mostra só a versão mascarada.
  */

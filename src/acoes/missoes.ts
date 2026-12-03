@@ -156,7 +156,7 @@ const LIMITE_DE_FIXADOS: ResultadoMovimento = {
 const ITEM_INEXISTENTE: ResultadoMovimento = { ok: false, mensagem: 'Este item não existe mais.' };
 
 /**
- * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-22).
+ * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-34, RN-21).
  *
  * @param tipo - `projeto` ou `tarefa` (vem do cliente; validado aqui).
  * @param id - Item.
