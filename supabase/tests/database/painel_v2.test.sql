@@ -3,7 +3,7 @@
 -- Usuários fictícios: A é o dono testado, B é o "outro usuário". Os dados de B
 -- são gravados como postgres, com ids fixos, para A tentar usá-los.
 begin;
-select plan(27);
+select plan(28);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-8000-00000000000a'),
@@ -127,6 +127,11 @@ update public.projetos set fase = 'pronto' where nome = 'Projeto 2';
 select ok(
   (select not fixado_hoje from public.projetos where nome = 'Projeto 2'),
   'projeto Pronto sai de Hoje sozinho'
+);
+update public.projetos set fase = 'em_producao' where nome = 'Projeto 3';
+select ok(
+  (select not fixado_hoje from public.projetos where nome = 'Projeto 3'),
+  'projeto Em produção também sai de Hoje (não fica ocupando vaga escondido)'
 );
 
 -- B não altera o que é de A, nem A o que é de B.

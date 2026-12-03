@@ -15,7 +15,7 @@ import { FaseDaMissao } from '@/componentes/missoes/fase-da-missao';
 import { CLASSES_ACAO_PRINCIPAL } from '@/componentes/tela-sistema';
 import type { MissaoDesenvolvimento } from '@/dados/missoes';
 import { ROTA_PROJETOS } from '@/dominio/acesso/rotas';
-import { ROTULOS_CAPACIDADE, ROTULOS_ESTILO, ROTULOS_TIPO } from '@/dominio/missoes/campos';
+import { FASES_TERMINADAS, ROTULOS_CAPACIDADE, ROTULOS_ESTILO, ROTULOS_TIPO } from '@/dominio/missoes/campos';
 import { formatarDataHora } from '@/lib/datas';
 
 import { carregarHistoricoDaMissao } from './carregar-atualizacoes';
@@ -122,7 +122,10 @@ async function DetalheMissao({ params }: { params: Promise<{ id: string }> }) {
           <div className="w-full sm:w-64">
             <FaseDaMissao id={missao.id} nome={missao.nome} fase={missao.fase} />
           </div>
-          <BotaoFixar tipo="projeto" id={missao.id} nome={missao.nome} fixado={missao.fixadoHoje} />
+          {/* Projeto terminado não entra em Hoje: o banco soltaria em silêncio (RN-21). */}
+          {!FASES_TERMINADAS.has(missao.fase) && (
+            <BotaoFixar tipo="projeto" id={missao.id} nome={missao.nome} fixado={missao.fixadoHoje} />
+          )}
         </div>
       </section>
 
