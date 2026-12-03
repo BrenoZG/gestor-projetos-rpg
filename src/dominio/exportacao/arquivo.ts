@@ -5,11 +5,15 @@
 
 const FORMATO_EXPORT = 'gestor-projetos-rpg/export';
 
-/** Sobe quando o formato muda (tabela ou coluna nova): um import futuro lê por ela. */
-const VERSAO_FORMATO_EXPORT = 1;
+/**
+ * Sobe quando o formato muda (tabela ou coluna nova): um import futuro lê por ela.
+ * 2 = Painel v2 (ADR-0012): `clientes` e as colunas de fase, prioridade, prazo e foco.
+ */
+const VERSAO_FORMATO_EXPORT = 2;
 
 /** Tabelas que saem como lista; o personagem sai como um objeto só. */
 export const TABELAS_EM_LISTA = [
+  'clientes',
   'projetos',
   'stacks',
   'projeto_stacks',
