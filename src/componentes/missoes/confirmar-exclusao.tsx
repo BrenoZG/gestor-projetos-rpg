@@ -72,10 +72,7 @@ export function ConfirmarExclusao({
           }}
           className="flex flex-col gap-5 p-6 sm:p-8"
         >
-          <span className="font-mono text-xs tracking-[0.2em] text-texto-suave">
-            [ SISTEMA ] · CONFIRMAÇÃO
-          </span>
-          <h2 id={`${base}-titulo`} className="font-display text-xl font-extrabold break-words">
+          <h2 id={`${base}-titulo`} className="font-display text-xl font-bold break-words">
             {pergunta}
           </h2>
           <p id={`${base}-texto`} className="text-texto-suave">

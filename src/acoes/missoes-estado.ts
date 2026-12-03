@@ -1,5 +1,3 @@
-import type { Recompensa } from '@/dominio/gamificacao/recompensa';
-
 /**
  * Formato do estado do formulário de Missão, compartilhado entre as Server
  * Actions e o componente de cliente. Fica separado da validação para que o
@@ -13,7 +11,10 @@ export type CampoMissao =
   | 'arquitetura'
   | 'estilo'
   | 'capacidades'
-  | 'status'
+  | 'fase'
+  | 'prioridade'
+  | 'prazo'
+  | 'cliente'
   | 'stacks'
   | 'tags'
   | 'links';
@@ -29,4 +30,4 @@ export const ESTADO_INICIAL_FORMULARIO: EstadoFormularioMissao = { erros: {}, me
  * Resposta de mover uma Missão ou Atualização; a mensagem de erro já vem
  * pronta para a tela. `recompensa` só vem quando o item foi concluído agora.
  */
-export type ResultadoMovimento = { ok: true; recompensa?: Recompensa } | { ok: false; mensagem: string };
+export type ResultadoMovimento = { ok: true } | { ok: false; mensagem: string };

@@ -5,11 +5,15 @@
 
 const FORMATO_EXPORT = 'gestor-projetos-rpg/export';
 
-/** Sobe quando o formato muda (tabela ou coluna nova): um import futuro lê por ela. */
-const VERSAO_FORMATO_EXPORT = 1;
+/**
+ * Sobe quando o formato muda (tabela ou coluna nova): um import futuro lê por ela.
+ * 2 = Painel v2 (ADR-0012): `clientes` e as colunas de fase, prioridade, prazo e foco.
+ */
+const VERSAO_FORMATO_EXPORT = 2;
 
 /** Tabelas que saem como lista; o personagem sai como um objeto só. */
 export const TABELAS_EM_LISTA = [
+  'clientes',
   'projetos',
   'stacks',
   'projeto_stacks',
@@ -62,10 +66,10 @@ export function montarArquivoExport(dados: DadosExportados, agora: Date): Arquiv
  * Nome do arquivo com o dia de São Paulo: exportar às 23h30 não sai com a data de amanhã.
  *
  * @param agora - Hora do export.
- * @returns Ex.: "gestor-projetos-2026-10-31.json".
+ * @returns Ex.: "painel-trabalho-gestao-2026-10-31.json".
  */
 export function nomeDoArquivoExport(agora: Date): string {
-  return `gestor-projetos-${FORMATO_DIA.format(agora)}.json`;
+  return `painel-trabalho-gestao-${FORMATO_DIA.format(agora)}.json`;
 }
 
 const PADRAO_NOME_NO_CABECALHO = /filename="([^"]+)"/;

@@ -54,7 +54,7 @@ create temporary table export_a on commit drop as select public.exportar_dados()
 
 select is(
   (select array_agg(chave order by chave) from export_a, jsonb_object_keys(dados) as chave),
-  array['atualizacoes', 'eventos_xp', 'personagem', 'projeto_links', 'projeto_stacks', 'projeto_tags',
+  array['atualizacoes', 'clientes', 'eventos_xp', 'personagem', 'projeto_links', 'projeto_stacks', 'projeto_tags',
         'projetos', 'stacks', 'tags'],
   'o export tem uma chave por tabela do usuário'
 );
@@ -68,8 +68,9 @@ select is(
 );
 select is(
   (select array_agg(chave order by chave) from export_a, jsonb_object_keys(dados -> 'projetos' -> 0) as chave),
-  array['arquitetura', 'atualizado_em', 'capacidades', 'concluido_em', 'criado_em', 'descricao',
-        'estilo_arquitetural', 'id', 'inicio_desenvolvimento_em', 'nome', 'status', 'tipo'],
+  array['arquitetura', 'atualizado_em', 'capacidades', 'cliente_id', 'concluido_em', 'criado_em', 'descricao',
+        'estilo_arquitetural', 'fase', 'fase_alterada_em', 'fixado_hoje', 'id', 'inicio_desenvolvimento_em', 'nome',
+        'prazo', 'prioridade', 'status', 'tipo'],
   'projetos saem sem user_id nem nome_normalizado'
 );
 select is(
@@ -89,7 +90,8 @@ select is(
 );
 select is(
   (select array_agg(chave order by chave) from export_a, jsonb_object_keys(dados -> 'atualizacoes' -> 0) as chave),
-  array['atualizado_em', 'concluido_em', 'criado_em', 'descricao', 'id', 'projeto_id', 'status', 'titulo'],
+  array['atualizado_em', 'concluido_em', 'criado_em', 'descricao', 'fixado_hoje', 'id', 'prazo', 'prioridade',
+        'projeto_id', 'status', 'titulo'],
   'atualizacoes saem sem user_id'
 );
 select is(
@@ -145,7 +147,7 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 select is(
   public.exportar_dados(),
   jsonb_build_object(
-    'personagem', null, 'projetos', '[]'::jsonb, 'stacks', '[]'::jsonb, 'projeto_stacks', '[]'::jsonb,
+    'personagem', null, 'clientes', '[]'::jsonb, 'projetos', '[]'::jsonb, 'stacks', '[]'::jsonb, 'projeto_stacks', '[]'::jsonb,
     'tags', '[]'::jsonb, 'projeto_tags', '[]'::jsonb, 'projeto_links', '[]'::jsonb,
     'atualizacoes', '[]'::jsonb, 'eventos_xp', '[]'::jsonb
   ),

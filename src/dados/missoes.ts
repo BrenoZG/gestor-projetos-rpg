@@ -1,25 +1,22 @@
 import {
   ehEstiloArquitetural,
-  ehStatusMissao,
+  ehFaseProjeto,
+  ehPrioridade,
   ehTipoProjeto,
   type Capacidade,
   type DadosMissao,
   type EstiloArquitetural,
+  type FaseProjeto,
   type LinkReferencia,
-  type StatusMissao,
+  type Prioridade,
+  type TipoSemTecnica,
 } from '@/dominio/missoes/campos';
-import { XP_CRIACAO_PROJETO } from '@/dominio/gamificacao/xp';
-import {
-  pontuacaoDaMissao,
-  rankPorPontos,
-  type PontuacaoMissao,
-  type RankMissao,
-} from '@/dominio/missoes/rank';
 import type { criarClienteServidor } from '@/lib/supabase/servidor';
 
 /**
- * Acesso às Missões no Postgres, sempre com a sessão do usuário: o RLS garante
- * que cada consulta só enxerga e altera as Missões do próprio dono.
+ * Acesso às Missões (projetos) no Postgres, sempre com a sessão do usuário: o
+ * RLS garante que cada consulta só enxerga e altera os projetos do próprio dono.
+ * A v2 não chama as funções do jogo (XP): grava direto ou por `salvar_missao_v5`.
  */
 
 type ClienteSupabase = Awaited<ReturnType<typeof criarClienteServidor>>;
@@ -28,12 +25,18 @@ type CamposComuns = {
   id: string;
   nome: string;
   descricao: string;
-  status: StatusMissao;
-  /** Stacks (Desenvolvimento) ou ferramentas (Geral), em ordem alfabética. */
+  fase: FaseProjeto;
+  prioridade: Prioridade;
+  /** Data `AAAA-MM-DD`, ou `null` sem prazo. */
+  prazo: string | null;
+  fixadoHoje: boolean;
+  clienteId: string | null;
+  clienteNome: string | null;
+  /** Stacks (Software) ou ferramentas (outros tipos), em ordem alfabética. */
   stacks: string[];
   tags: string[];
   links: LinkReferencia[];
-  inicioDesenvolvimentoEm: string | null;
+  faseAlteradaEm: string | null;
   concluidoEm: string | null;
   criadoEm: string;
   atualizadoEm: string;
@@ -41,22 +44,21 @@ type CamposComuns = {
 
 export type MissaoDesenvolvimento = CamposComuns & {
   tipo: 'dev';
-  arquitetura: string;
-  estilo: EstiloArquitetural;
+  /** `null` só em projeto criado pela sincronia (Fase 2), antes de o dono descrever. */
+  arquitetura: string | null;
+  estilo: EstiloArquitetural | null;
   capacidades: Capacidade[];
-  pontuacao: PontuacaoMissao;
-  rank: RankMissao;
 };
 
-/** Missão Geral (RN-15): sem parte técnica e sem Rank. */
-export type MissaoGeral = CamposComuns & { tipo: 'geral'; rank: null };
+/** Conteúdo, Serviço ou Geral (RN-15): sem parte técnica. */
+export type MissaoGeral = CamposComuns & { tipo: TipoSemTecnica };
 
 export type Missao = MissaoDesenvolvimento | MissaoGeral;
 
 /** Nome embutido pelo PostgREST: objeto, lista (formato alternativo) ou nulo (sem acesso). */
 type NomeEmbutido = { nome: string } | ReadonlyArray<{ nome: string }> | null;
 
-/** Linha de `projetos` com stacks, tags e links embutidos pelo PostgREST. */
+/** Linha de `projetos` com cliente, stacks, tags e links embutidos pelo PostgREST. */
 export type LinhaMissao = {
   id: string;
   tipo: string;
@@ -65,85 +67,81 @@ export type LinhaMissao = {
   arquitetura: string | null;
   estilo_arquitetural: string | null;
   capacidades: string[];
-  status: string;
-  inicio_desenvolvimento_em: string | null;
+  fase: string;
+  prioridade: string;
+  prazo: string | null;
+  fixado_hoje: boolean;
+  cliente_id: string | null;
+  fase_alterada_em: string | null;
   concluido_em: string | null;
   criado_em: string;
   atualizado_em: string;
+  clientes: NomeEmbutido;
   projeto_stacks: ReadonlyArray<{ stacks: NomeEmbutido }>;
   projeto_tags: ReadonlyArray<{ tags: NomeEmbutido }>;
   projeto_links: ReadonlyArray<{ url: string; titulo: string | null; ordem: number }>;
 };
 
 const COLUNAS_MISSAO =
-  'id, tipo, nome, descricao, arquitetura, estilo_arquitetural, capacidades, status, inicio_desenvolvimento_em, concluido_em, criado_em, atualizado_em, projeto_stacks(stacks(nome)), projeto_tags(tags(nome)), projeto_links(url, titulo, ordem)';
+  'id, tipo, nome, descricao, arquitetura, estilo_arquitetural, capacidades, fase, prioridade, prazo, fixado_hoje, cliente_id, fase_alterada_em, concluido_em, criado_em, atualizado_em, clientes(nome), projeto_stacks(stacks(nome)), projeto_tags(tags(nome)), projeto_links(url, titulo, ordem)';
+
+function nomesDe(item: NomeEmbutido): string[] {
+  if (item === null) return [];
+  return (Array.isArray(item) ? item : [item]).map(({ nome }) => nome);
+}
 
 function nomesEmOrdem(nomes: ReadonlyArray<NomeEmbutido>): string[] {
-  return nomes
-    .flatMap((item) => (item === null ? [] : Array.isArray(item) ? item : [item]))
-    .map(({ nome }) => nome)
-    .sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+  return nomes.flatMap(nomesDe).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
 }
 
 /**
- * Converte a linha do banco no formato das telas; em Desenvolvimento, com a
- * pontuação e o Rank derivados (RN-14). Missão Geral não tem Rank (RN-15).
+ * Converte a linha do banco no formato das telas.
  *
- * @param linha - Linha de `projetos` com stacks, tags e links embutidos.
+ * @param linha - Linha de `projetos` com cliente, stacks, tags e links embutidos.
  * @returns A Missão, com stacks e tags em ordem alfabética e links na ordem da tela.
- * @throws {Error} Se o tipo, o status ou o estilo vindo do banco for desconhecido, ou faltar a arquitetura.
- * @throws {RangeError} Se uma capacidade vinda do banco for desconhecida.
+ * @throws {Error} Se o tipo, a fase, a prioridade ou o estilo vindo do banco for desconhecido.
  */
 export function mapearMissao(linha: LinhaMissao): Missao {
-  if (!ehTipoProjeto(linha.tipo)) {
-    throw new Error(`Tipo de Missão desconhecido: ${linha.tipo}`);
-  }
-  if (!ehStatusMissao(linha.status)) {
-    throw new Error(`Status de Missão desconhecido: ${linha.status}`);
-  }
+  if (!ehTipoProjeto(linha.tipo)) throw new Error(`Tipo de projeto desconhecido: ${linha.tipo}`);
+  if (!ehFaseProjeto(linha.fase)) throw new Error(`Fase de projeto desconhecida: ${linha.fase}`);
+  if (!ehPrioridade(linha.prioridade)) throw new Error(`Prioridade desconhecida: ${linha.prioridade}`);
   const comuns: CamposComuns = {
     id: linha.id,
     nome: linha.nome,
     descricao: linha.descricao,
-    status: linha.status,
+    fase: linha.fase,
+    prioridade: linha.prioridade,
+    prazo: linha.prazo,
+    fixadoHoje: linha.fixado_hoje,
+    clienteId: linha.cliente_id,
+    clienteNome: nomesDe(linha.clientes)[0] ?? null,
     stacks: nomesEmOrdem(linha.projeto_stacks.map(({ stacks }) => stacks)),
     tags: nomesEmOrdem(linha.projeto_tags.map(({ tags }) => tags)),
     links: [...linha.projeto_links]
       .sort((a, b) => a.ordem - b.ordem)
       .map(({ url, titulo }) => ({ url, titulo })),
-    inicioDesenvolvimentoEm: linha.inicio_desenvolvimento_em,
+    faseAlteradaEm: linha.fase_alterada_em,
     concluidoEm: linha.concluido_em,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
   };
-  if (linha.tipo === 'geral') return { ...comuns, tipo: 'geral', rank: null };
+  if (linha.tipo !== 'dev') return { ...comuns, tipo: linha.tipo };
 
-  if (linha.estilo_arquitetural === null || !ehEstiloArquitetural(linha.estilo_arquitetural)) {
-    throw new Error(`Estilo arquitetural desconhecido: ${linha.estilo_arquitetural}`);
+  const estilo = linha.estilo_arquitetural;
+  if (estilo !== null && !ehEstiloArquitetural(estilo)) {
+    throw new Error(`Estilo arquitetural desconhecido: ${estilo}`);
   }
-  if (linha.arquitetura === null) {
-    throw new Error('Missão de Desenvolvimento sem arquitetura');
-  }
-  // pontuacaoDaMissao recusa (RangeError) capacidade fora da lista: a conversão de tipo é conferida ali.
-  const capacidades = linha.capacidades as Capacidade[];
-  const pontuacao = pontuacaoDaMissao({
-    estilo: linha.estilo_arquitetural,
-    capacidades,
-    quantidadeStacks: comuns.stacks.length,
-  });
-
   return {
     ...comuns,
     tipo: 'dev',
     arquitetura: linha.arquitetura,
-    estilo: linha.estilo_arquitetural,
-    capacidades,
-    pontuacao,
-    rank: rankPorPontos(pontuacao.total),
+    estilo,
+    // O CHECK projetos_capacidades_validas garante a lista no banco.
+    capacidades: linha.capacidades as Capacidade[],
   };
 }
 
-/** Erro de banco reduzido ao código (SQLSTATE), o único dado que vai para o log. */
+/** Falha de leitura ou gravação no Supabase; a ação decide a mensagem e o log. */
 export class ErroDeMissao extends Error {
   constructor(
     readonly operacao: string,
@@ -155,7 +153,7 @@ export class ErroDeMissao extends Error {
 }
 
 /**
- * Missões do usuário, da edição mais recente para a mais antiga.
+ * Todos os projetos do usuário, do editado mais recentemente ao mais antigo.
  *
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
@@ -169,9 +167,9 @@ export async function listarMissoes(supabase: ClienteSupabase): Promise<Missao[]
 }
 
 /**
- * Uma Missão do usuário.
+ * Um projeto do usuário.
  *
- * @returns A Missão, ou `null` se não existir ou for de outro usuário (o RLS a esconde).
+ * @returns O projeto, ou `null` se não existe ou é de outro usuário.
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
 export async function obterMissao(supabase: ClienteSupabase, id: string): Promise<Missao | null> {
@@ -181,7 +179,7 @@ export async function obterMissao(supabase: ClienteSupabase, id: string): Promis
 }
 
 /**
- * Nomes das stacks e ferramentas já cadastradas pelo usuário, para o autocompletar.
+ * Nomes das stacks já usadas, para sugerir no formulário.
  *
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
@@ -192,7 +190,7 @@ export async function listarNomesDeStacks(supabase: ClienteSupabase): Promise<st
 }
 
 /**
- * Nomes das tags já cadastradas pelo usuário, para o autocompletar (RF-24).
+ * Nomes das tags já usadas, para sugerir no formulário.
  *
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
@@ -205,8 +203,7 @@ export async function listarNomesDeTags(supabase: ClienteSupabase): Promise<stri
 export type ResumoMissao = { id: string; nome: string };
 
 /**
- * Id e nome das Missões do usuário, em ordem alfabética: opções para mover
- * uma Atualização (RN-01) e para o filtro da página geral.
+ * Id e nome de todos os projetos, em ordem alfabética (seletor das tarefas).
  *
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
@@ -219,12 +216,10 @@ export async function listarResumoDasMissoes(supabase: ClienteSupabase): Promise
 export type ResultadoGravacao = { ok: true; id: string } | { ok: false; codigo: string | undefined };
 
 /**
- * Cria (sem `id`) ou altera uma Missão com stacks ou ferramentas, tags e links,
- * numa transação (`salvar_missao_v4`). Na criação, grava junto o XP de criação
- * (RN-06); na edição, o banco não altera o status.
+ * Cria (`id` nulo) ou edita um projeto com stacks, tags, links e campos de
+ * gestão, numa transação (`salvar_missao_v5`, sem XP).
  *
- * @param id - Missão a alterar, ou `null` para criar.
- * @returns O id gravado, ou o código do erro do banco para a tela traduzir.
+ * @returns O id gravado, ou o SQLSTATE para a ação traduzir.
  */
 export async function salvarMissao(
   supabase: ClienteSupabase,
@@ -235,77 +230,84 @@ export async function salvarMissao(
     dados.tipo === 'dev'
       ? { p_arquitetura: dados.arquitetura, p_estilo: dados.estilo, p_capacidades: dados.capacidades }
       : { p_arquitetura: null, p_estilo: null, p_capacidades: null };
-  const { data, error } = await supabase.rpc('salvar_missao_v4', {
+  const { data, error } = await supabase.rpc('salvar_missao_v5', {
     p_id: id,
     p_tipo: dados.tipo,
     p_nome: dados.nome,
     p_descricao: dados.descricao,
     ...tecnicos,
-    p_status: dados.status,
+    p_fase: dados.fase,
+    p_prioridade: dados.prioridade,
+    p_prazo: dados.prazo,
+    p_cliente_id: dados.clienteId,
     p_stacks: dados.stacks,
     p_tags: dados.tags,
     p_links: dados.links,
-    p_xp_criacao: id === null ? XP_CRIACAO_PROJETO : null,
   });
   if (error) return { ok: false, codigo: error.code };
   return { ok: true, id: data as string };
 }
 
-export type SituacaoMudancaStatus = 'movida' | 'sem_mudanca' | 'inexistente';
+export type SituacaoMudanca = 'movida' | 'sem_mudanca' | 'inexistente';
 
-/** Situação da mudança e o XP que o banco gravou (`null` se não houve XP novo). */
-export type ResultadoMudancaStatus = { situacao: SituacaoMudancaStatus; xpGanho: number | null };
-
-/** XP e Rank da conclusão, já calculados pelo domínio (ADR-0003). */
-export type RecompensaDaConclusao = { xp: number; rank: RankMissao | null };
-
-const SITUACOES: readonly string[] = ['movida', 'sem_mudanca', 'inexistente'];
-
-type LinhaMudancaStatus = { situacao: string; xp_ganho: number | null };
+type TabelaComItem = 'projetos' | 'atualizacoes';
 
 /**
- * Converte a resposta das funções `mudar_status_*` (uma linha).
+ * Muda uma coluna de um item só se o valor for diferente, e diz o que houve.
+ * Repetir o valor atual não grava nada (idempotente).
  *
- * @throws {Error} Se a situação vinda do banco for desconhecida.
+ * @param operacao - Nome da operação, para o erro.
+ * @returns `movida`, `sem_mudanca` ou `inexistente` (inclusive de outro usuário).
+ * @throws {ErroDeMissao} Se a gravação falhar (inclui `GF001`, limite de fixados).
  */
-export function lerResultadoMudancaStatus(data: unknown): ResultadoMudancaStatus {
-  const [linha] = data as LinhaMudancaStatus[];
-  if (!linha || !SITUACOES.includes(linha.situacao)) {
-    throw new Error(`Situação desconhecida: ${linha?.situacao}`);
-  }
-  return { situacao: linha.situacao as SituacaoMudancaStatus, xpGanho: linha.xp_ganho };
-}
-
-/**
- * Muda só o status de uma Missão do usuário (RF-20) e, ao concluir com
- * recompensa, grava o XP no ledger na mesma transação (`mudar_status_missao`).
- * O trigger grava as datas (RN-02). Mover para o status atual não grava nada,
- * para não mexer na "última edição": repetir o pedido dá o mesmo resultado.
- *
- * @param recompensa - XP e Rank da conclusão, ou `null` quando não há XP a gravar.
- * @returns Situação (`movida`, `sem_mudanca` ou `inexistente`) e o XP gravado.
- * @throws {ErroDeMissao} Se o banco falhar.
- */
-export async function mudarStatusDaMissao(
+export async function mudarColuna(
   supabase: ClienteSupabase,
+  tabela: TabelaComItem,
   id: string,
-  status: StatusMissao,
-  recompensa: RecompensaDaConclusao | null,
-): Promise<ResultadoMudancaStatus> {
-  const { data, error } = await supabase.rpc('mudar_status_missao', {
-    p_id: id,
-    p_status: status,
-    p_xp: recompensa?.xp ?? null,
-    p_rank: recompensa?.rank ?? null,
-  });
-  if (error) throw new ErroDeMissao('mover_missao', error.code);
-  return lerResultadoMudancaStatus(data);
+  coluna: 'fase' | 'status' | 'fixado_hoje',
+  valor: string | boolean,
+  operacao: string,
+): Promise<SituacaoMudanca> {
+  const { data, error } = await supabase
+    .from(tabela)
+    .update({ [coluna]: valor })
+    .eq('id', id)
+    .neq(coluna, valor)
+    .select('id');
+  if (error) throw new ErroDeMissao(operacao, error.code);
+  if (data.length > 0) return 'movida';
+  const { data: existente, error: erroLeitura } = await supabase
+    .from(tabela)
+    .select('id')
+    .eq('id', id)
+    .maybeSingle();
+  if (erroLeitura) throw new ErroDeMissao(operacao, erroLeitura.code);
+  return existente ? 'sem_mudanca' : 'inexistente';
 }
 
 /**
- * Exclui uma Missão do usuário (os vínculos com as stacks saem em cascata).
+ * Muda a fase do projeto (D3); o banco deriva o status e grava a data da fase.
  *
- * @returns `true` se excluiu; `false` se não existia ou era de outro usuário.
+ * @throws {ErroDeMissao} Se a gravação falhar.
+ */
+export function mudarFaseDaMissao(supabase: ClienteSupabase, id: string, fase: FaseProjeto) {
+  return mudarColuna(supabase, 'projetos', id, 'fase', fase, 'mudar_fase');
+}
+
+/**
+ * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-34, RN-21). O banco recusa o
+ * 6º fixado com `GF001`.
+ *
+ * @throws {ErroDeMissao} Se a gravação falhar.
+ */
+export function fixarEmHoje(supabase: ClienteSupabase, tabela: TabelaComItem, id: string, fixado: boolean) {
+  return mudarColuna(supabase, tabela, id, 'fixado_hoje', fixado, 'fixar_em_hoje');
+}
+
+/**
+ * Exclui um projeto (as tarefas vão junto, RN-04).
+ *
+ * @returns `true` se excluiu, `false` se já não existia.
  * @throws {ErroDeMissao} Se a exclusão falhar.
  */
 export async function apagarMissao(supabase: ClienteSupabase, id: string): Promise<boolean> {

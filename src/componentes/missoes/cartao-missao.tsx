@@ -4,13 +4,12 @@ import { useDraggable } from '@dnd-kit/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { EmblemaRank } from '@/componentes/emblema-rank';
 import type { Missao } from '@/dados/missoes';
-import { ROTULOS_ESTILO, ROTULOS_TIPO, type StatusMissao } from '@/dominio/missoes/campos';
+import { ROTULOS_TIPO, type FaseProjeto } from '@/dominio/missoes/campos';
 
 import { CLASSES_CHIP } from './estilos';
+import { EtiquetaPrazo, EtiquetaPrioridade } from './etiquetas-de-gestao';
 import { MenuMover } from './menu-mover';
-import { SeloGeral } from './selo-tipo';
 
 /** Quantas stacks cabem no cartão; o resto vira "+N". */
 const STACKS_VISIVEIS = 3;
@@ -36,7 +35,7 @@ export function CartaoMissao({
   className = '',
 }: {
   missao: Missao;
-  aoMover: (status: StatusMissao) => void;
+  aoMover: (fase: FaseProjeto) => void;
   className?: string;
 }) {
   const { ref, isDragging, isDropping } = useDraggable({ id: missao.id });
@@ -53,17 +52,8 @@ export function CartaoMissao({
           if ((evento.target as Element).closest('a, button') || isDragging || isDropping) return;
           router.push(href);
         }}
-        className="group flex cursor-pointer touch-manipulation gap-4 rounded-md border border-borda-forte bg-superficie/80 p-4 pr-24 transition-[border-color,transform,background-color] duration-200 select-none hover:-translate-y-0.5 hover:border-acento hover:bg-superficie-alta has-focus-visible:border-acento"
+        className="group flex cursor-pointer touch-manipulation gap-4 rounded-md border border-borda-forte bg-superficie/80 p-4 pr-24 transition-[border-color,transform,background-color] duration-200 select-none hover:border-acento hover:bg-superficie-alta has-focus-visible:border-acento"
       >
-        {missao.tipo === 'dev' ? (
-          <EmblemaRank
-            rank={missao.rank}
-            rotulo={`Rank do Projeto ${missao.rank}`}
-            className="h-12 w-11 shrink-0"
-          />
-        ) : (
-          <SeloGeral className="h-12 w-11 shrink-0" />
-        )}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h3 className="font-display text-base leading-snug font-bold break-words">
             <Link
@@ -74,11 +64,14 @@ export function CartaoMissao({
               {missao.nome}
             </Link>
           </h3>
-          <p className="font-mono text-xs text-texto-suave">
-            {missao.tipo === 'dev'
-              ? `${ROTULOS_ESTILO[missao.estilo]} · ${missao.pontuacao.total} pontos`
-              : ROTULOS_TIPO.geral}
+          <p className="text-xs text-texto-suave">
+            {ROTULOS_TIPO[missao.tipo]}
+            {missao.clienteNome && ` · ${missao.clienteNome}`}
           </p>
+          <div className="flex flex-wrap gap-1.5">
+            <EtiquetaPrioridade prioridade={missao.prioridade} />
+            <EtiquetaPrazo prazo={missao.prazo} />
+          </div>
           <ul
             className="flex flex-wrap gap-1.5"
             aria-label={missao.tipo === 'dev' ? 'Stacks' : 'Ferramentas'}
@@ -100,7 +93,7 @@ export function CartaoMissao({
       <div className="absolute top-3 right-3">
         <MenuMover
           nome={missao.nome}
-          statusAtual={missao.status}
+          faseAtual={missao.fase}
           aoMover={aoMover}
           idBotao={idBotaoMover(missao.id)}
         />

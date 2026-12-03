@@ -1,25 +1,27 @@
-# Gestor de Projetos
+# Painel de Trabalho e Gestão
 
-Gestão de projetos pessoais e de suas atualizações, com progressão estilo RPG: cada missão concluída rende XP, níveis, medalhas e Ranks, do Estagiário ao Desenvolvedor Sênior.
+Painel administrativo para tocar todo o trabalho num lugar só: projetos de software, conteúdo e serviços para clientes, cada um na sua fase, com prioridade, prazo, cliente e uma tela **Hoje** que mostra o que pede atenção agora.
 
-> **Status:** v1 completa e em produção. O histórico de versões fica nas [Releases](https://github.com/BrenoZG/gestor-projetos-rpg/releases).
+> **Status:** 2.0 — Fase 1 do Painel v2 ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/gestor-projetos-rpg/releases).
 
 ## O que faz
 
-- **Projetos:** de dois tipos. **Desenvolvimento:** nome, descrição, arquitetura em Markdown, estilo arquitetural, capacidades, stacks e status (Backlog → Desenvolvimento → Concluído), com o Rank do Projeto calculado pelo sistema (estilo + capacidades + stacks). **Geral:** ideias fora da programação (venda, conteúdo, serviço), com nome, descrição, ferramentas opcionais e status, sem Rank.
-- **Tags e links:** tags criadas por você em qualquer Projeto (renomeie, junte as repetidas ou exclua as sem uso na página Tags), e links de referência (Google Drive, páginas, YouTube, Instagram) que abrem numa aba nova; o servidor nunca abre os links.
-- **Quadro:** mover os Projetos entre as colunas arrastando (mouse ou dedo) ou pelo botão "Mover", filtros por texto, stack e Rank (guardados na URL) e a visão Lista.
-- **Atualizações:** melhorias, correções e implementações registradas na ficha de cada Projeto, com histórico e status em um toque; a página "Atualizações" reúne todas, com filtros por status e por Projeto.
-- **Progressão:** XP por criação e conclusão, 100 níveis, 10 medalhas com títulos, Rank do Projeto e Rank do Aventureiro (E → S), Maestria por stack e 8 classes que misturam RPG e áreas de desenvolvimento.
+- **Hoje (tela inicial):** até 5 itens fixados como foco do dia, os atrasados, os que vencem em até 3 dias e os projetos parados há 14 dias ou mais (fuso de São Paulo).
+- **Projetos:** de quatro tipos — Software (com parte técnica: arquitetura em Markdown, estilo, capacidades e stacks), Conteúdo, Serviço para cliente e Geral. Cada um tem fase (Ideia → Desenho → Desenvolvimento → Pronto → Em produção, além de Pausado e Encerrado), prioridade (Alta, Média, Baixa), prazo opcional e cliente opcional.
+- **Quadro e Lista:** colunas por fase, movidas arrastando (mouse ou dedo) ou pelo botão "Mover"; filtros por texto, stack e prioridade, guardados na URL; indicadores de em andamento, em produção, atrasados e pausados.
+- **Tarefas:** registradas em cada Projeto, com status (Backlog → Desenvolvimento → Concluído), prioridade e prazo; a página Tarefas reúne todas, com filtros.
+- **Clientes:** nome, empresa, um contato e observações, com o contato mascarado nas listas e os projetos de cada cliente. Sem CPF nem endereço (minimização de dados pessoais).
+- **Tags e links:** tags criadas por você (renomeie, junte as repetidas ou exclua as sem uso) e links de referência que abrem numa aba nova; o servidor nunca abre os links.
+- **Exportar:** todos os seus dados num arquivo JSON, em Configurações.
 
-Regras completas em [`docs/requisitos.md`](docs/requisitos.md) e [`docs/gamificacao.md`](docs/gamificacao.md).
+Regras completas em [`docs/requisitos.md`](docs/requisitos.md).
 
 ## Stack
 
 | Camada | Tecnologia |
 |---|---|
 | Aplicação | Next.js 16 (App Router, Server Actions) · React 19 · TypeScript strict |
-| Estilo | Tailwind CSS v4 · tokens próprios · SVG gerado para medalhas e emblemas |
+| Estilo | Tailwind CSS v4 · tokens próprios ([design system](docs/design-system.md)) |
 | Dados e auth | Supabase (Postgres 17 + Auth com GitHub OAuth) · RLS em todas as tabelas |
 | Validação | Zod |
 | Testes | Vitest (unitário) · Playwright + axe (E2E) · pgTAP (banco) |
@@ -27,7 +29,7 @@ Regras completas em [`docs/requisitos.md`](docs/requisitos.md) e [`docs/gamifica
 
 ## Arquitetura em resumo
 
-Monolito modular. A UI chama Server Actions, que validam a entrada, aplicam as regras do **domínio puro** (`src/dominio`, sem dependência de framework) e gravam no Postgres com a sessão do usuário. Conclusão de missão e XP são gravados numa única transação. Detalhes e diagramas em [`docs/arquitetura.md`](docs/arquitetura.md).
+Monolito modular. A UI chama Server Actions, que validam a entrada, aplicam as regras do **domínio puro** (`src/dominio`, sem dependência de framework) e gravam no Postgres com a sessão do usuário. As regras que precisam valer mesmo com dois pedidos ao mesmo tempo — fase ↔ status e o limite de 5 fixados em Hoje — ficam no banco, por trigger. Detalhes e diagramas em [`docs/arquitetura.md`](docs/arquitetura.md).
 
 ## Como rodar (Windows)
 
@@ -79,15 +81,16 @@ As credenciais do OAuth App local (`SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` e `
 
 ## Deploy
 
-**Produção:** https://gestor-projetos-rpg.vercel.app
+**Produção:** https://gestor-projetos-rpg.vercel.app (o endereço, o repositório e o OAuth App mudam de nome depois do merge da 2.0, por uma lista de verificação; até lá, este é o endereço válido)
 
 Produção só sai pelo workflow **Deploy** (GitHub Actions), a cada merge na `main`: CI → sua aprovação no ambiente `production` → build → migrations → publicação → smoke test em `/api/saude` → rollback automático se o smoke test falhar. App na Vercel (`gru1`), banco no Supabase (`sa-east-1`). Passo a passo, rollback manual e troca de credenciais em [`docs/operacao.md`](docs/operacao.md).
 
 ## Documentação
 
-- [Requisitos](docs/requisitos.md) · [Gamificação](docs/gamificacao.md) · [Arquitetura](docs/arquitetura.md) · [Operação](docs/operacao.md)
+- [Requisitos](docs/requisitos.md) · [Arquitetura](docs/arquitetura.md) · [Operação](docs/operacao.md)
 - [Modelo de dados](docs/modelo-de-dados.md) · [Design system](docs/design-system.md)
-- [Decisões arquiteturais (ADRs)](docs/adr/)
+- [Decisões arquiteturais (ADRs)](docs/adr/) — a mudança para o Painel está no [ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md)
+- [Gamificação](docs/gamificacao.md) — histórico das regras da 1.x, fora de uso desde a 2.0
 - [Política de segurança](SECURITY.md)
 
 ## Licença

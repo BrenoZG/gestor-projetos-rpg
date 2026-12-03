@@ -9,9 +9,11 @@ function clienteFalso(resposta: { data: unknown; error: { code: string } | null 
   return { cliente: { rpc } as unknown as Cliente, rpc };
 }
 
+/** O que a `exportar_dados` da migration `painel_v2_gestao` devolve (com `clientes`). */
 const DADOS_DO_BANCO = {
   personagem: { classe: 'guerreiro_backend', nivel_maximo: 3 },
-  projetos: [{ id: 'p1', nome: 'Gestor' }],
+  clientes: [{ id: 'c1', nome: 'Loja da Ana' }],
+  projetos: [{ id: 'p1', nome: 'Gestor', cliente_id: 'c1' }],
   stacks: [],
   projeto_stacks: [],
   tags: [],
@@ -49,6 +51,12 @@ describe('obterDadosExportados', () => {
       name: 'ErroDeMissao',
       codigo: 'formato-inesperado',
     });
+  });
+
+  it('recusa o retrato de um banco sem a migration do Painel v2 (sem clientes)', async () => {
+    const { clientes: _, ...bancoDaV1 } = DADOS_DO_BANCO;
+    const { cliente } = clienteFalso({ data: bancoDaV1, error: null });
+    await expect(obterDadosExportados(cliente)).rejects.toMatchObject({ codigo: 'formato-inesperado' });
   });
 
   it('recusa uma tabela que o código não conhece, em vez de descartá-la calado', async () => {

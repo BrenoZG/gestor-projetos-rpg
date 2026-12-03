@@ -8,6 +8,7 @@ const AGORA = new Date('2026-10-31T23:30:00.000Z');
 
 const DADOS = {
   personagem: { classe: 'guerreiro_backend' },
+  clientes: [{ id: 'c1', nome: 'Loja da Ana', contato: 'ana@loja.example' }],
   projetos: [{ id: 'p1', nome: 'Projeto secreto' }],
   stacks: [],
   projeto_stacks: [],
@@ -45,12 +46,12 @@ describe('responderExport', () => {
     expect(resposta.status).toBe(200);
     expect(resposta.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
     expect(resposta.headers.get('Content-Disposition')).toBe(
-      'attachment; filename="gestor-projetos-2026-10-31.json"',
+      'attachment; filename="painel-trabalho-gestao-2026-10-31.json"',
     );
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
     expect(await resposta.json()).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 1,
+      versao_formato: 2,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
@@ -67,12 +68,15 @@ describe('responderExport', () => {
     const linha = String(info.mock.calls[0]?.[0]);
     expect(JSON.parse(linha)).toMatchObject({
       evento: 'exportacao_dados',
+      clientes: 1,
       projetos: 1,
       atualizacoes: 2,
       eventos_xp: 0,
       bytes: tamanho,
     });
     expect(linha).not.toContain('Projeto secreto');
+    // RN-22: o contato do cliente é dado pessoal e nunca vai para o log.
+    expect(linha).not.toContain('ana@loja.example');
   });
 
   it('avisa no log quando o arquivo se aproxima do limite de resposta da Vercel (4,5 MB)', async () => {

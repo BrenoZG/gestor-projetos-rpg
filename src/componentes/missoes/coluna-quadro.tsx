@@ -2,16 +2,15 @@
 
 import { useDroppable } from '@dnd-kit/react';
 
-import { SigiloRunico } from '@/componentes/sigilo-runico';
 import type { Missao } from '@/dados/missoes';
-import type { StatusMissao } from '@/dominio/missoes/campos';
+import type { FaseProjeto } from '@/dominio/missoes/campos';
 
 import { CartaoMissao } from './cartao-missao';
 import { atraso, type ColunaQuadro } from './colunas';
 
 /**
- * Coluna do Quadro: lista os cartões de um status e é a área onde se solta um
- * cartão arrastado (o id da área é o próprio status).
+ * Coluna do Quadro: lista os cartões de uma fase e é a área onde se solta um
+ * cartão arrastado (o id da área é a própria fase).
  *
  * @param props - Coluna, Missões já filtradas, se há filtro ativo, posição e ação de mover.
  */
@@ -26,7 +25,7 @@ export function ColunaMissoes({
   missoes: readonly Missao[];
   filtrada: boolean;
   indice: number;
-  aoMover: (id: string, status: StatusMissao) => void;
+  aoMover: (id: string, fase: FaseProjeto) => void;
 }) {
   const { ref, isDropTarget } = useDroppable({ id: coluna.id });
 
@@ -35,15 +34,14 @@ export function ColunaMissoes({
       ref={ref}
       aria-labelledby={`coluna-${coluna.id}`}
       data-alvo-arrasto={isDropTarget || undefined}
-      className={`aura-sistema entrada-janela ${atraso(indice)} flex min-h-80 rounded-md transition-shadow duration-200 ${
+      className={`entrada-suave ${atraso(indice)} flex min-h-80 w-72 shrink-0 snap-start rounded-lg transition-shadow duration-200 ${
         isDropTarget ? 'ring-2 ring-acento ring-offset-2 ring-offset-fundo' : ''
       }`}
     >
-      <div className="janela-sistema flex w-full">
-        <div className="janela-sistema-conteudo flex w-full flex-col gap-4 p-5">
+      <div className="flex w-full">
+        <div className="flex w-full flex-col gap-4 rounded-lg border border-borda bg-superficie p-4">
           <header className="flex items-center justify-between gap-3 border-b border-borda pb-3">
             <h2 id={`coluna-${coluna.id}`} className="flex items-center gap-2 font-display text-lg font-bold">
-              <span aria-hidden="true" className="h-2 w-2 rotate-45 bg-acento" />
               {coluna.titulo}
             </h2>
             <span className="rounded-full border border-borda-forte px-2.5 py-0.5 font-mono text-xs text-texto-suave">
@@ -58,7 +56,7 @@ export function ColunaMissoes({
                 <CartaoMissao
                   key={missao.id}
                   missao={missao}
-                  aoMover={(status) => aoMover(missao.id, status)}
+                  aoMover={(fase) => aoMover(missao.id, fase)}
                   className={`entrada-suave ${atraso(posicao)}`}
                 />
               ))}
@@ -68,8 +66,7 @@ export function ColunaMissoes({
               Nada nesta coluna com os filtros atuais.
             </p>
           ) : (
-            <div className="slot-vazio flex flex-1 flex-col items-center justify-center gap-4 rounded-md border border-dashed border-borda-campo px-6 py-10 text-center">
-              <SigiloRunico className="h-20 w-20 opacity-60 lg:h-32 lg:w-32" />
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md border border-dashed border-borda-campo px-6 py-10 text-center">
               <p className="font-medium text-texto">{coluna.vazio}</p>
               <p className="text-sm text-texto-suave">{coluna.detalhe}</p>
             </div>

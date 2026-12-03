@@ -1,9 +1,8 @@
 import Link from 'next/link';
 
-import { EmblemaRank } from '@/componentes/emblema-rank';
 import type { Missao } from '@/dados/missoes';
-import { ROTULOS_STATUS } from '@/dominio/missoes/campos';
-import { formatarDataHora } from '@/lib/datas';
+import { ROTULOS_FASE, ROTULOS_PRIORIDADE, ROTULOS_TIPO } from '@/dominio/missoes/campos';
+import { formatarData, formatarDataHora } from '@/lib/datas';
 
 const CLASSES_CABECALHO =
   'px-3 py-2 text-left font-mono text-xs font-normal tracking-[0.14em] text-texto-suave uppercase';
@@ -34,7 +33,7 @@ export function ListaMissoes({ missoes, total }: { missoes: readonly Missao[]; t
       tabIndex={0}
       className="overflow-x-auto rounded-md border border-borda-forte bg-superficie/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
     >
-      <table className="w-full min-w-[44rem] border-collapse text-sm">
+      <table className="w-full min-w-[56rem] border-collapse text-sm">
         <caption className="px-3 pt-3 pb-1 text-left font-display text-base font-bold">
           Projetos · {missoes.length === total ? total : `${missoes.length} de ${total}`}
         </caption>
@@ -44,13 +43,16 @@ export function ListaMissoes({ missoes, total }: { missoes: readonly Missao[]; t
               Projeto
             </th>
             <th scope="col" className={CLASSES_CABECALHO}>
-              Status
+              Fase
             </th>
             <th scope="col" className={CLASSES_CABECALHO}>
-              Rank
+              Tipo e cliente
             </th>
-            <th scope="col" className={`${CLASSES_CABECALHO} text-right`}>
-              Pontos
+            <th scope="col" className={CLASSES_CABECALHO}>
+              Prioridade
+            </th>
+            <th scope="col" className={CLASSES_CABECALHO}>
+              Prazo
             </th>
             <th scope="col" className={CLASSES_CABECALHO}>
               Stacks
@@ -71,35 +73,15 @@ export function ListaMissoes({ missoes, total }: { missoes: readonly Missao[]; t
                   {missao.nome}
                 </Link>
               </th>
-              <td className={CLASSES_CELULA}>{ROTULOS_STATUS[missao.status]}</td>
-              {missao.tipo === 'dev' ? (
-                <>
-                  <td className={CLASSES_CELULA}>
-                    <span className="inline-flex items-center gap-2">
-                      <EmblemaRank
-                        rank={missao.rank}
-                        rotulo={`Rank do Projeto ${missao.rank}`}
-                        className="h-7 w-6"
-                      />
-                    </span>
-                  </td>
-                  <td className={`${CLASSES_CELULA} text-right font-mono tabular-nums`}>
-                    {missao.pontuacao.total}
-                  </td>
-                </>
-              ) : (
-                <>
-                  {/* Missão Geral não tem Rank nem pontos (RN-15). */}
-                  <td className={`${CLASSES_CELULA} text-texto-suave`}>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">Sem Rank (Geral)</span>
-                  </td>
-                  <td className={`${CLASSES_CELULA} text-right text-texto-suave`}>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">Sem pontos</span>
-                  </td>
-                </>
-              )}
+              <td className={CLASSES_CELULA}>{ROTULOS_FASE[missao.fase]}</td>
+              <td className={`${CLASSES_CELULA} text-texto-suave`}>
+                {ROTULOS_TIPO[missao.tipo]}
+                {missao.clienteNome && ` · ${missao.clienteNome}`}
+              </td>
+              <td className={CLASSES_CELULA}>{ROTULOS_PRIORIDADE[missao.prioridade]}</td>
+              <td className={`${CLASSES_CELULA} whitespace-nowrap tabular-nums`}>
+                {formatarData(missao.prazo)}
+              </td>
               <td className={`${CLASSES_CELULA} text-texto-suave`}>{missao.stacks.join(', ')}</td>
               <td className={`${CLASSES_CELULA} whitespace-nowrap text-texto-suave tabular-nums`}>
                 {formatarDataHora(missao.atualizadoEm)}

@@ -13,6 +13,7 @@ import { MensagemErroCampo } from '@/componentes/missoes/mensagem-erro-campo';
 import { CLASSES_ACAO_PRINCIPAL, CLASSES_ACAO_SECUNDARIA } from '@/componentes/tela-sistema';
 import type { ResumoMissao } from '@/dados/missoes';
 import { LIMITES_ATUALIZACAO } from '@/dominio/atualizacoes/campos';
+import { PRIORIDADES, ROTULOS_PRIORIDADE, type Prioridade } from '@/dominio/missoes/campos';
 
 type AcaoAtualizacao = (
   estado: EstadoFormularioAtualizacao,
@@ -20,14 +21,23 @@ type AcaoAtualizacao = (
 ) => Promise<EstadoFormularioAtualizacao>;
 
 /** Ordem dos campos na tela: o foco vai para o primeiro inválido. */
-const ORDEM_CAMPOS: readonly CampoAtualizacao[] = ['titulo', 'descricao', 'projetoId'];
+const ORDEM_CAMPOS: readonly CampoAtualizacao[] = ['titulo', 'descricao', 'prioridade', 'prazo', 'projetoId'];
+
+/** Valores do formulário; `prazo` vazio é "sem prazo" (o valor do `<input type="date">`). */
+export type ValoresAtualizacao = {
+  titulo: string;
+  descricao: string;
+  prioridade: Prioridade;
+  prazo: string;
+  projetoId: string;
+};
 
 const numero = new Intl.NumberFormat('pt-BR');
 
 /**
- * Formulário de Atualização, usado para registrar (na ficha da Missão) e para
- * editar (dentro do item do histórico). Na edição, a lista de Missões permite
- * mover a Atualização (RN-01). A validação que vale é a do servidor.
+ * Formulário de tarefa, usado para registrar (no detalhe do projeto) e para
+ * editar (dentro do item). Na edição, a lista de projetos permite mover a
+ * tarefa (RN-01). A validação que vale é a do servidor.
  *
  * @param props - Nome acessível do formulário, Server Action, valores iniciais,
  *   Missões para escolher (só na edição), textos do botão e o que fazer depois
@@ -44,7 +54,7 @@ export function FormularioAtualizacao({
 }: {
   rotulo: string;
   acao: AcaoAtualizacao;
-  inicial: { titulo: string; descricao: string; projetoId: string };
+  inicial: ValoresAtualizacao;
   missoes?: readonly ResumoMissao[];
   rotuloEnviar: string;
   aoGravar?: () => void;
@@ -123,10 +133,50 @@ export function FormularioAtualizacao({
           className={`${CLASSES_CAMPO} resize-y`}
         />
         <p id={id('descricao-ajuda')} className={CLASSES_AJUDA}>
-          O que foi feito · {numero.format(valores.descricao.length)} de{' '}
+          Detalhes · {numero.format(valores.descricao.length)} de{' '}
           {numero.format(LIMITES_ATUALIZACAO.descricao.maximo)}
         </p>
         {erros.descricao && <MensagemErroCampo id={id('descricao-erro')} mensagem={erros.descricao} />}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id('prioridade')} className={CLASSES_ROTULO}>
+            Prioridade
+          </label>
+          <select
+            id={id('prioridade')}
+            name="prioridade"
+            value={valores.prioridade}
+            onChange={(evento) => setValores({ ...valores, prioridade: evento.target.value as Prioridade })}
+            aria-invalid={erros.prioridade ? true : undefined}
+            aria-describedby={descricaoDe('prioridade')}
+            className={`${CLASSES_CAMPO} cursor-pointer`}
+          >
+            {PRIORIDADES.map((prioridade) => (
+              <option key={prioridade} value={prioridade}>
+                {ROTULOS_PRIORIDADE[prioridade]}
+              </option>
+            ))}
+          </select>
+          {erros.prioridade && <MensagemErroCampo id={id('prioridade-erro')} mensagem={erros.prioridade} />}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id('prazo')} className={CLASSES_ROTULO}>
+            Prazo <span className="normal-case tracking-normal">(opcional)</span>
+          </label>
+          <input
+            id={id('prazo')}
+            name="prazo"
+            type="date"
+            value={valores.prazo}
+            onChange={(evento) => setValores({ ...valores, prazo: evento.target.value })}
+            aria-invalid={erros.prazo ? true : undefined}
+            aria-describedby={descricaoDe('prazo')}
+            className={CLASSES_CAMPO}
+          />
+          {erros.prazo && <MensagemErroCampo id={id('prazo-erro')} mensagem={erros.prazo} />}
+        </div>
       </div>
 
       {missoes ? (

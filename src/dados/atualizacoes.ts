@@ -1,21 +1,13 @@
 import type { DadosAtualizacao } from '@/dominio/atualizacoes/campos';
 import { intervaloDaPagina, type FiltrosAtualizacoes } from '@/dominio/atualizacoes/filtros';
-import { XP_CRIACAO_ATUALIZACAO } from '@/dominio/gamificacao/xp';
-import { ehStatusMissao, type StatusMissao } from '@/dominio/missoes/campos';
+import { ehPrioridade, ehStatusMissao, type Prioridade, type StatusMissao } from '@/dominio/missoes/campos';
 import type { criarClienteServidor } from '@/lib/supabase/servidor';
 
-import {
-  ErroDeMissao,
-  lerResultadoMudancaStatus,
-  type RecompensaDaConclusao,
-  type ResultadoGravacao,
-  type ResultadoMudancaStatus,
-} from './missoes';
+import { ErroDeMissao, mudarColuna, type ResultadoGravacao, type SituacaoMudanca } from './missoes';
 
 /**
- * Acesso às Atualizações no Postgres, sempre com a sessão do usuário: o RLS
- * garante que cada consulta só enxerga e altera as do próprio dono, e que a
- * Missão vinculada também é dele (RN-01).
+ * Acesso às Atualizações (tarefas na interface) no Postgres, com a sessão do
+ * usuário: o RLS só deixa ler e gravar as do próprio dono, ligadas a projetos dele.
  */
 
 type ClienteSupabase = Awaited<ReturnType<typeof criarClienteServidor>>;
@@ -27,18 +19,24 @@ export type Atualizacao = {
   titulo: string;
   descricao: string;
   status: StatusMissao;
+  prioridade: Prioridade;
+  /** Data `AAAA-MM-DD`, ou `null` sem prazo. */
+  prazo: string | null;
+  fixadoHoje: boolean;
   concluidoEm: string | null;
   criadoEm: string;
   atualizadoEm: string;
 };
 
-/** Linha de `atualizacoes` com o nome da Missão embutido pelo PostgREST. */
 export type LinhaAtualizacao = {
   id: string;
   projeto_id: string;
   titulo: string;
   descricao: string;
   status: string;
+  prioridade: string;
+  prazo: string | null;
+  fixado_hoje: boolean;
   concluido_em: string | null;
   criado_em: string;
   atualizado_em: string;
@@ -46,18 +44,19 @@ export type LinhaAtualizacao = {
 };
 
 const COLUNAS_ATUALIZACAO =
-  'id, projeto_id, titulo, descricao, status, concluido_em, criado_em, atualizado_em, projetos(nome)';
+  'id, projeto_id, titulo, descricao, status, prioridade, prazo, fixado_hoje, concluido_em, criado_em, atualizado_em, projetos(nome)';
 
 /**
  * Converte a linha do banco no formato das telas.
  *
- * @param linha - Linha de `atualizacoes` com o nome da Missão embutido.
- * @returns A Atualização.
- * @throws {Error} Se o status vindo do banco for desconhecido.
+ * @throws {Error} Se o status ou a prioridade vindos do banco forem desconhecidos.
  */
 export function mapearAtualizacao(linha: LinhaAtualizacao): Atualizacao {
   if (!ehStatusMissao(linha.status)) {
     throw new Error(`Status de Atualização desconhecido: ${linha.status}`);
+  }
+  if (!ehPrioridade(linha.prioridade)) {
+    throw new Error(`Prioridade desconhecida: ${linha.prioridade}`);
   }
   const missao = Array.isArray(linha.projetos) ? linha.projetos[0] : linha.projetos;
   return {
@@ -67,6 +66,9 @@ export function mapearAtualizacao(linha: LinhaAtualizacao): Atualizacao {
     titulo: linha.titulo,
     descricao: linha.descricao,
     status: linha.status,
+    prioridade: linha.prioridade,
+    prazo: linha.prazo,
+    fixadoHoje: linha.fixado_hoje,
     concluidoEm: linha.concluido_em,
     criadoEm: linha.criado_em,
     atualizadoEm: linha.atualizado_em,
@@ -74,9 +76,7 @@ export function mapearAtualizacao(linha: LinhaAtualizacao): Atualizacao {
 }
 
 /**
- * Histórico de uma Missão, da Atualização mais recente para a mais antiga pela
- * data de criação (RF-09): editar ou concluir não muda a posição. O `id`
- * desempata as criadas no mesmo instante, para a ordem nunca variar.
+ * Tarefas de um projeto, da mais nova para a mais antiga.
  *
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
@@ -95,13 +95,9 @@ export async function listarAtualizacoesDaMissao(
 }
 
 /**
- * Uma página das Atualizações do usuário, com os filtros da página geral
- * (RF-10), mais recentes primeiro. A ordem é total (data de criação e `id`):
- * sem o desempate, itens do mesmo instante poderiam se repetir ou sumir entre
- * as páginas.
+ * Uma página de tarefas, com filtros de status e projeto.
  *
- * @param filtros - Status, Missão e página já validados.
- * @returns Os itens da página e o total que bate com os filtros.
+ * @returns Os itens da página e o total que casa com os filtros.
  * @throws {ErroDeMissao} Se a consulta falhar.
  */
 export async function listarAtualizacoes(
@@ -121,29 +117,48 @@ export async function listarAtualizacoes(
 }
 
 /**
- * Cria uma Atualização e grava o XP de criação na mesma transação
- * (`criar_atualizacao`, RN-06). O status nasce em Backlog (padrão do banco).
+ * Tarefas ainda abertas de todos os projetos (a tela Hoje filtra por prazo e fixado).
  *
- * @returns O id gravado, ou o código do erro do banco para a tela traduzir.
+ * @throws {ErroDeMissao} Se a consulta falhar.
+ */
+export async function listarAtualizacoesAbertas(supabase: ClienteSupabase): Promise<Atualizacao[]> {
+  const { data, error } = await supabase
+    .from('atualizacoes')
+    .select(COLUNAS_ATUALIZACAO)
+    .neq('status', 'concluido')
+    .order('criado_em', { ascending: false });
+  if (error) throw new ErroDeMissao('listar_atualizacoes_abertas', error.code);
+  return (data as unknown as LinhaAtualizacao[]).map(mapearAtualizacao);
+}
+
+/**
+ * Cria uma tarefa no status Backlog (padrão da tabela).
+ *
+ * @returns O id criado, ou o SQLSTATE (42501 se o projeto não é do usuário).
  */
 export async function criarAtualizacao(
   supabase: ClienteSupabase,
   dados: DadosAtualizacao,
 ): Promise<ResultadoGravacao> {
-  const { data, error } = await supabase.rpc('criar_atualizacao', {
-    p_projeto_id: dados.projetoId,
-    p_titulo: dados.titulo,
-    p_descricao: dados.descricao,
-    p_xp_criacao: XP_CRIACAO_ATUALIZACAO,
-  });
+  const { data, error } = await supabase
+    .from('atualizacoes')
+    .insert({
+      projeto_id: dados.projetoId,
+      titulo: dados.titulo,
+      descricao: dados.descricao,
+      prioridade: dados.prioridade,
+      prazo: dados.prazo,
+    })
+    .select('id')
+    .single();
   if (error) return { ok: false, codigo: error.code };
-  return { ok: true, id: data as string };
+  return { ok: true, id: data.id as string };
 }
 
 /**
- * Altera título, descrição e a Missão vinculada (RN-01).
+ * Edita os campos de uma tarefa (o status muda por {@link mudarStatusDaAtualizacao}).
  *
- * @returns O id, ou o código do erro; `P0002` se não existir ou for de outro usuário.
+ * @returns O id, `P0002` se não existe (ou é de outro usuário), ou o SQLSTATE.
  */
 export async function editarAtualizacao(
   supabase: ClienteSupabase,
@@ -152,7 +167,13 @@ export async function editarAtualizacao(
 ): Promise<ResultadoGravacao> {
   const { data, error } = await supabase
     .from('atualizacoes')
-    .update({ projeto_id: dados.projetoId, titulo: dados.titulo, descricao: dados.descricao })
+    .update({
+      projeto_id: dados.projetoId,
+      titulo: dados.titulo,
+      descricao: dados.descricao,
+      prioridade: dados.prioridade,
+      prazo: dados.prazo,
+    })
     .eq('id', id)
     .select('id');
   if (error) return { ok: false, codigo: error.code };
@@ -160,67 +181,22 @@ export async function editarAtualizacao(
 }
 
 /**
- * Muda só o status e, ao concluir com recompensa, grava o XP na mesma
- * transação (`mudar_status_atualizacao`). Mover para o status atual não grava
- * nada (idempotente). O trigger grava a data de conclusão.
+ * Muda só o status; repetir o atual não grava nada. Concluir tira de Hoje (trigger).
  *
- * @param recompensa - XP e Rank do Projeto na conclusão, ou `null` sem XP a gravar.
- * @returns Situação e o XP gravado.
- * @throws {ErroDeMissao} Se o banco falhar.
+ * @throws {ErroDeMissao} Se a gravação falhar.
  */
-export async function mudarStatusDaAtualizacao(
+export function mudarStatusDaAtualizacao(
   supabase: ClienteSupabase,
   id: string,
   status: StatusMissao,
-  recompensa: RecompensaDaConclusao | null,
-): Promise<ResultadoMudancaStatus> {
-  const { data, error } = await supabase.rpc('mudar_status_atualizacao', {
-    p_id: id,
-    p_status: status,
-    p_xp: recompensa?.xp ?? null,
-    p_rank: recompensa?.rank ?? null,
-  });
-  if (error) throw new ErroDeMissao('mudar_status_atualizacao', error.code);
-  return lerResultadoMudancaStatus(data);
+): Promise<SituacaoMudanca> {
+  return mudarColuna(supabase, 'atualizacoes', id, 'status', status, 'mudar_status_atualizacao');
 }
 
 /**
- * Projeto vinculado a uma Atualização, para o Rank e a trilha da conclusão.
+ * Exclui uma tarefa.
  *
- * @returns O id do Projeto, ou `null` se a Atualização não existe ou é de outro usuário.
- * @throws {ErroDeMissao} Se a leitura falhar.
- */
-export async function obterProjetoDaAtualizacao(
-  supabase: ClienteSupabase,
-  id: string,
-): Promise<string | null> {
-  const { data, error } = await supabase.from('atualizacoes').select('projeto_id').eq('id', id).maybeSingle();
-  if (error) throw new ErroDeMissao('ler_atualizacao', error.code);
-  return data ? (data.projeto_id as string) : null;
-}
-
-/**
- * Atualizações concluídas de um Projeto, para o bônus da conclusão (RN-06).
- *
- * @throws {ErroDeMissao} Se a contagem falhar.
- */
-export async function contarAtualizacoesConcluidas(
-  supabase: ClienteSupabase,
-  projetoId: string,
-): Promise<number> {
-  const { count, error } = await supabase
-    .from('atualizacoes')
-    .select('id', { count: 'exact', head: true })
-    .eq('projeto_id', projetoId)
-    .eq('status', 'concluido');
-  if (error) throw new ErroDeMissao('contar_atualizacoes_concluidas', error.code);
-  return count ?? 0;
-}
-
-/**
- * Exclui uma Atualização do usuário.
- *
- * @returns `true` se excluiu; `false` se não existia ou era de outro usuário.
+ * @returns `true` se excluiu, `false` se já não existia.
  * @throws {ErroDeMissao} Se a exclusão falhar.
  */
 export async function apagarAtualizacao(supabase: ClienteSupabase, id: string): Promise<boolean> {
