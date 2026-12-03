@@ -1,8 +1,10 @@
 export const ROTA_ENTRAR = '/entrar';
+/** A tela Hoje (D5). */
 export const ROTA_INICIAL = '/';
-/** Escolha da Classe no 1º acesso (RF-17), fora do HUD. */
-export const ROTA_ESCOLHER_CLASSE = '/classe';
-export const ROTA_PERSONAGEM = '/personagem';
+/** Quadro dos projetos por fase (D3). */
+export const ROTA_PROJETOS = '/projetos';
+export const ROTA_CLIENTES = '/clientes';
+export const ROTA_CONFIGURACOES = '/configuracoes';
 /** Export JSON (RF-14): exige login, como toda rota fora de `ROTAS_PUBLICAS`. */
 export const ROTA_EXPORTAR = '/api/exportar';
 

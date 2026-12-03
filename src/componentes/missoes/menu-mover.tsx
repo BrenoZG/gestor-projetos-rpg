@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 
-import type { StatusMissao } from '@/dominio/missoes/campos';
+import type { FaseProjeto } from '@/dominio/missoes/campos';
 
 import { COLUNAS } from './colunas';
 
@@ -15,13 +15,13 @@ import { COLUNAS } from './colunas';
  */
 export function MenuMover({
   nome,
-  statusAtual,
+  faseAtual,
   aoMover,
   idBotao,
 }: {
   nome: string;
-  statusAtual: StatusMissao;
-  aoMover: (status: StatusMissao) => void;
+  faseAtual: FaseProjeto;
+  aoMover: (fase: FaseProjeto) => void;
   idBotao: string;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -65,7 +65,7 @@ export function MenuMover({
           id={idMenu}
           className="absolute right-0 z-20 mt-1 flex min-w-52 flex-col gap-1 rounded-md border border-borda-forte bg-superficie-alta p-1 shadow-lg"
         >
-          {COLUNAS.filter((coluna) => coluna.id !== statusAtual).map((coluna) => (
+          {COLUNAS.filter((coluna) => coluna.id !== faseAtual).map((coluna) => (
             <li key={coluna.id}>
               <button
                 type="button"

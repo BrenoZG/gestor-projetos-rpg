@@ -1,12 +1,13 @@
 import 'server-only';
 import { z } from 'zod';
 
+import { esquemaPrazo, esquemaPrioridade } from '@/acoes/campos-de-gestao';
 import type { CampoMissao, ErrosMissao } from '@/acoes/missoes-estado';
 import {
   CAPACIDADES,
   ESTILOS_ARQUITETURAIS,
   LIMITES_MISSAO,
-  STATUS_MISSAO,
+  FASES_PROJETO,
   TIPOS_PROJETO,
   ehTipoProjeto,
   type DadosMissao,
@@ -14,6 +15,7 @@ import {
 } from '@/dominio/missoes/campos';
 import { validarUrlDeLink, type MotivoLinkInvalido } from '@/dominio/missoes/links';
 import { deduplicarNomes } from '@/dominio/missoes/normalizacao';
+import { ehUuid } from '@/lib/uuid';
 
 /**
  * Validação do formulário de Missão, na fronteira (Server Actions). Só roda no
@@ -27,14 +29,14 @@ import { deduplicarNomes } from '@/dominio/missoes/normalizacao';
 
 export type ResultadoValidacao = { ok: true; dados: DadosMissao } | { ok: false; erros: ErrosMissao };
 
-/** No cadastro o status inicial é escolhido; na edição ele não muda. */
+/** No cadastro a fase inicial é escolhida; na edição ela não muda. */
 export type ModoFormulario = 'criar' | 'editar';
 
 const { nome, descricao, arquitetura, stacks, nomeStack, ferramentas, tags, nomeTag, links, tituloLink } =
   LIMITES_MISSAO;
 
 const MENSAGENS = {
-  tipo: 'Escolha o tipo do projeto: Desenvolvimento ou Geral.',
+  tipo: 'Escolha o tipo do projeto: Software, Conteúdo, Serviço para cliente ou Geral.',
   nome: `O nome precisa ter de ${nome.minimo} a ${nome.maximo} caracteres.`,
   descricaoVazia: 'A descrição é obrigatória.',
   descricaoLonga: 'A descrição aceita até 2.000 caracteres.',
@@ -42,7 +44,8 @@ const MENSAGENS = {
   arquiteturaLonga: 'A estrutura aceita até 20.000 caracteres.',
   estilo: 'Escolha o estilo arquitetural do projeto.',
   capacidades: 'Marque só capacidades da lista.',
-  status: 'Escolha Backlog, Desenvolvimento ou Concluído.',
+  fase: 'Escolha a fase do projeto.',
+  cliente: 'Escolha um dos seus clientes, ou nenhum.',
   quantidadeStacks: `Adicione de ${stacks.minimo} a ${stacks.maximo} stacks.`,
   quantidadeFerramentas: `Adicione até ${ferramentas.maximo} ferramentas.`,
   quantidadeTags: `Use até ${tags.maximo} tags.`,
@@ -116,10 +119,16 @@ const esquemaComum = z.object({
     mensagemQuantidade: MENSAGENS.quantidadeTags,
     item: 'tag',
   }),
+  prioridade: esquemaPrioridade,
+  prazo: esquemaPrazo,
+  clienteId: z.preprocess(
+    (valor) => (valor === null || valor === undefined || valor === '' ? null : valor),
+    z.string({ error: MENSAGENS.cliente }).refine(ehUuid, MENSAGENS.cliente).nullable(),
+  ),
 });
 
 const esquemaComumDoCadastro = esquemaComum.extend({
-  status: z.enum(STATUS_MISSAO, { error: MENSAGENS.status }),
+  fase: z.enum(FASES_PROJETO, { error: MENSAGENS.fase }),
 });
 
 const esquemaDesenvolvimento = z.object({
@@ -188,9 +197,13 @@ function validarLinks(urls: unknown, titulos: unknown): ResultadoLinks {
   return { ok: true, links: validos };
 }
 
+/** O formulário envia `clienteId`, mas a tela mostra o erro no campo `cliente`. */
+const CAMPO_NA_TELA: Readonly<Record<string, CampoMissao>> = { clienteId: 'cliente' };
+
 function coletarErros(problemas: readonly z.core.$ZodIssue[], erros: ErrosMissao): void {
   for (const problema of problemas) {
-    const campo = problema.path[0] as CampoMissao;
+    const chave = String(problema.path[0]);
+    const campo = CAMPO_NA_TELA[chave] ?? (chave as CampoMissao);
     erros[campo] ??= problema.message;
   }
 }
@@ -199,7 +212,7 @@ function coletarErros(problemas: readonly z.core.$ZodIssue[], erros: ErrosMissao
  * Valida e limpa os campos do formulário de Missão.
  *
  * @param entrada - Valores do formulário (campos repetíveis podem chegar como lista ou texto único).
- * @param modo - `criar` exige o status inicial; `editar` não o lê (devolve `status: null`).
+ * @param modo - `criar` exige a fase inicial; `editar` não a lê (devolve `fase: null`).
  * @returns Os dados prontos para gravar, ou a primeira mensagem de erro de cada campo.
  */
 export function validarFormularioMissao(
@@ -221,9 +234,9 @@ export function validarFormularioMissao(
 
   if (!comum.success || !especifico?.success || !resultadoLinks.ok) return { ok: false, erros };
 
-  const status = 'status' in comum.data ? comum.data.status : null;
+  const fase = 'fase' in comum.data ? comum.data.fase : null;
   // O tipo (lido do esquema comum) e os campos do esquema do mesmo tipo formam a união de DadosMissao.
-  const dados = { ...comum.data, ...especifico.data, status, links: resultadoLinks.links } as DadosMissao;
+  const dados = { ...comum.data, ...especifico.data, fase, links: resultadoLinks.links } as DadosMissao;
   return { ok: true, dados };
 }
 

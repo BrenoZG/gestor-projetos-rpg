@@ -9,28 +9,23 @@ import {
   type EstadoFormularioMissao,
 } from '@/acoes/missoes-estado';
 import { AvisoErro } from '@/componentes/aviso-erro';
-import { EmblemaRank } from '@/componentes/emblema-rank';
 import { CLASSES_ACAO_PRINCIPAL, CLASSES_ACAO_SECUNDARIA } from '@/componentes/tela-sistema';
 import {
   CAPACIDADES,
   ESTILOS_ARQUITETURAIS,
   LIMITES_MISSAO,
+  FASES_PROJETO,
+  PRIORIDADES,
   ROTULOS_CAPACIDADE,
   ROTULOS_ESTILO,
-  ROTULOS_STATUS,
-  STATUS_MISSAO,
+  ROTULOS_FASE,
+  ROTULOS_PRIORIDADE,
   type Capacidade,
   type EstiloArquitetural,
-  type StatusMissao,
+  type FaseProjeto,
+  type Prioridade,
   type TipoProjeto,
 } from '@/dominio/missoes/campos';
-import {
-  PONTOS_POR_CAPACIDADE,
-  PONTOS_POR_ESTILO,
-  STACKS_QUE_PONTUAM,
-  pontuacaoDaMissao,
-  rankPorPontos,
-} from '@/dominio/missoes/rank';
 
 import { CampoEtiquetas } from './campo-etiquetas';
 import { CampoLinks, type LinhaDeLink } from './campo-links';
@@ -45,7 +40,12 @@ export type ValoresMissao = {
   arquitetura: string;
   estilo: EstiloArquitetural | null;
   capacidades: Capacidade[];
-  status: StatusMissao;
+  fase: FaseProjeto;
+  prioridade: Prioridade;
+  /** `AAAA-MM-DD`, ou vazio sem prazo (o valor do `<input type="date">`). */
+  prazo: string;
+  /** Id do cliente, ou vazio sem cliente. */
+  clienteId: string;
   stacks: string[];
   tags: string[];
   links: LinhaDeLink[];
@@ -58,7 +58,10 @@ export const VALORES_NOVA_MISSAO: ValoresMissao = {
   arquitetura: '',
   estilo: null,
   capacidades: [],
-  status: 'backlog',
+  fase: 'ideia',
+  prioridade: 'media',
+  prazo: '',
+  clienteId: '',
   stacks: [],
   tags: [],
   links: [],
@@ -74,8 +77,11 @@ const ORDEM_CAMPOS: readonly CampoMissao[] = [
   'estilo',
   'capacidades',
   'arquitetura',
+  'cliente',
+  'prioridade',
+  'prazo',
   'links',
-  'status',
+  'fase',
 ];
 
 /** Num grupo de opções, o foco vai para a primeira opção do grupo; nos links, para o primeiro endereço. */
@@ -90,7 +96,6 @@ const ALVO_DO_FOCO: Partial<Record<CampoMissao, string>> = {
 const CLASSES_OPCAO =
   'flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-borda-campo px-3 py-2 text-sm transition-colors duration-200 hover:border-texto-suave has-checked:border-acento has-checked:bg-acento-suave/40';
 const CLASSES_MARCADOR = 'size-4 shrink-0 cursor-pointer accent-acento';
-const CLASSES_PONTOS = 'ml-auto shrink-0 font-mono text-xs text-texto-suave';
 
 const numero = new Intl.NumberFormat('pt-BR');
 
@@ -99,11 +104,11 @@ type AcaoMissao = (estado: EstadoFormularioMissao, formulario: FormData) => Prom
 /**
  * Formulário de cadastro e edição de Missão. Os campos são controlados (nada
  * se perde quando o servidor devolve erros), e a validação que vale é a do
- * servidor; aqui só há limites de digitação e a prévia do Rank.
+ * servidor; aqui só há limites de digitação.
  *
  * O tipo (RN-15) mostra ou esconde a parte técnica; os valores técnicos
  * escondidos ficam guardados e voltam se o tipo voltar a Desenvolvimento.
- * Na edição o status não aparece: ele muda pelo Quadro e pela ficha.
+ * Na edição a fase não aparece: ela muda pelo Quadro e pelo detalhe.
  *
  * @param props - Server Action, modo, valores iniciais, sugestões e textos dos botões.
  */
@@ -113,6 +118,7 @@ export function FormularioMissao({
   inicial,
   sugestoesStacks,
   sugestoesTags,
+  clientes,
   rotuloEnviar,
   rotuloEnviando,
   hrefCancelar,
@@ -122,6 +128,8 @@ export function FormularioMissao({
   inicial: ValoresMissao;
   sugestoesStacks: readonly string[];
   sugestoesTags: readonly string[];
+  /** Clientes do usuário, em ordem alfabética, para o vínculo opcional. */
+  clientes: ReadonlyArray<{ id: string; nome: string }>;
   rotuloEnviar: string;
   rotuloEnviando: string;
   hrefCancelar: string;
@@ -134,7 +142,7 @@ export function FormularioMissao({
   const avisoGeral = useRef<HTMLDivElement>(null);
   const { erros } = estado;
   const desenvolvimento = valores.tipo === 'dev';
-  // RN-16: salvar como Geral uma Missão que era de Desenvolvimento apaga a parte técnica.
+  // RN-16: salvar com um tipo sem parte técnica um projeto que era Software apaga a parte técnica.
   const apagaParteTecnica = modo === 'editar' && inicial.tipo === 'dev' && !desenvolvimento;
 
   // Depois de um envio com erro, leva o foco ao primeiro campo inválido.
@@ -164,16 +172,6 @@ export function FormularioMissao({
       CAPACIDADES.filter((item) => conjunto.has(item)),
     );
   }
-
-  const pontuacao =
-    desenvolvimento && valores.estilo
-      ? pontuacaoDaMissao({
-          estilo: valores.estilo,
-          capacidades: valores.capacidades,
-          quantidadeStacks: valores.stacks.length,
-        })
-      : null;
-  const rank = pontuacao ? rankPorPontos(pontuacao.total) : null;
 
   return (
     <form action={acaoFormulario} noValidate className="flex flex-col gap-7">
@@ -277,7 +275,7 @@ export function FormularioMissao({
           >
             <legend className={`${CLASSES_ROTULO} mb-2`}>Estilo arquitetural</legend>
             <p id={id('estilo-ajuda')} className={`${CLASSES_AJUDA} -mt-1`}>
-              Como o sistema se organiza. Escolha o mais próximo; os pontos entram no Rank.
+              Como o sistema se organiza. Escolha o mais próximo.
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {ESTILOS_ARQUITETURAIS.map((estilo) => (
@@ -292,7 +290,6 @@ export function FormularioMissao({
                     className={CLASSES_MARCADOR}
                   />
                   <span>{ROTULOS_ESTILO[estilo]}</span>
-                  <span className={CLASSES_PONTOS}>+{PONTOS_POR_ESTILO[estilo]}</span>
                 </label>
               ))}
             </div>
@@ -308,7 +305,7 @@ export function FormularioMissao({
               Capacidades <span className="normal-case tracking-normal">(opcional)</span>
             </legend>
             <p id={id('capacidades-ajuda')} className={`${CLASSES_AJUDA} -mt-1`}>
-              O que o projeto precisa entregar · +{PONTOS_POR_CAPACIDADE} pontos cada
+              O que o projeto precisa entregar
             </p>
             <div className="grid gap-2 sm:grid-cols-2">
               {CAPACIDADES.map((capacidade) => (
@@ -330,25 +327,6 @@ export function FormularioMissao({
               <MensagemErroCampo id={id('capacidades-erro')} mensagem={erros.capacidades} />
             )}
           </fieldset>
-
-          <div id={id('rank')} aria-live="polite" className="flex min-h-14 items-center gap-3">
-            {rank && pontuacao ? (
-              <>
-                <EmblemaRank rank={rank} rotulo={`Rank do Projeto ${rank}`} className="h-12 w-11 shrink-0" />
-                <p className="text-sm text-texto-suave">
-                  Rank do Projeto <strong className="text-texto">{rank}</strong> · {pontuacao.total} pontos
-                  <span className="block font-mono text-xs">
-                    Estilo +{pontuacao.estilo} · Capacidades +{pontuacao.capacidades} · Stacks +
-                    {pontuacao.stacks} (até {STACKS_QUE_PONTUAM} pontuam)
-                  </span>
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-texto-suave">
-                Escolha o estilo arquitetural para ver o Rank do projeto.
-              </p>
-            )}
-          </div>
 
           <div className="flex flex-col gap-2">
             <label htmlFor={id('arquitetura')} className={CLASSES_ROTULO}>
@@ -376,6 +354,69 @@ export function FormularioMissao({
         </>
       )}
 
+      <fieldset className="grid gap-5 sm:grid-cols-3">
+        <legend className={`${CLASSES_ROTULO} mb-3`}>Gestão</legend>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id('cliente')} className={CLASSES_ROTULO}>
+            Cliente <span className="normal-case tracking-normal">(opcional)</span>
+          </label>
+          <select
+            id={id('cliente')}
+            name="clienteId"
+            value={valores.clienteId}
+            onChange={(evento) => mudar('clienteId', evento.target.value)}
+            aria-invalid={erros.cliente ? true : undefined}
+            aria-describedby={descricaoDe('cliente')}
+            className={`${CLASSES_CAMPO} cursor-pointer`}
+          >
+            <option value="">Sem cliente</option>
+            {clientes.map((cliente) => (
+              <option key={cliente.id} value={cliente.id}>
+                {cliente.nome}
+              </option>
+            ))}
+          </select>
+          {erros.cliente && <MensagemErroCampo id={id('cliente-erro')} mensagem={erros.cliente} />}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id('prioridade')} className={CLASSES_ROTULO}>
+            Prioridade
+          </label>
+          <select
+            id={id('prioridade')}
+            name="prioridade"
+            value={valores.prioridade}
+            onChange={(evento) => mudar('prioridade', evento.target.value as Prioridade)}
+            aria-invalid={erros.prioridade ? true : undefined}
+            aria-describedby={descricaoDe('prioridade')}
+            className={`${CLASSES_CAMPO} cursor-pointer`}
+          >
+            {PRIORIDADES.map((prioridade) => (
+              <option key={prioridade} value={prioridade}>
+                {ROTULOS_PRIORIDADE[prioridade]}
+              </option>
+            ))}
+          </select>
+          {erros.prioridade && <MensagemErroCampo id={id('prioridade-erro')} mensagem={erros.prioridade} />}
+        </div>
+        <div className="flex flex-col gap-2">
+          <label htmlFor={id('prazo')} className={CLASSES_ROTULO}>
+            Prazo <span className="normal-case tracking-normal">(opcional)</span>
+          </label>
+          <input
+            id={id('prazo')}
+            name="prazo"
+            type="date"
+            value={valores.prazo}
+            onChange={(evento) => mudar('prazo', evento.target.value)}
+            aria-invalid={erros.prazo ? true : undefined}
+            aria-describedby={descricaoDe('prazo')}
+            className={CLASSES_CAMPO}
+          />
+          {erros.prazo && <MensagemErroCampo id={id('prazo-erro')} mensagem={erros.prazo} />}
+        </div>
+      </fieldset>
+
       <CampoLinks
         prefixo={id('links')}
         linhas={valores.links}
@@ -385,32 +426,32 @@ export function FormularioMissao({
 
       {modo === 'criar' && (
         <div className="flex flex-col gap-2">
-          <label htmlFor={id('status')} className={CLASSES_ROTULO}>
-            Status
+          <label htmlFor={id('fase')} className={CLASSES_ROTULO}>
+            Fase inicial
           </label>
           <select
-            id={id('status')}
-            name="status"
-            value={valores.status}
-            onChange={(evento) => mudar('status', evento.target.value as StatusMissao)}
-            aria-invalid={erros.status ? true : undefined}
-            aria-describedby={descricaoDe('status')}
+            id={id('fase')}
+            name="fase"
+            value={valores.fase}
+            onChange={(evento) => mudar('fase', evento.target.value as FaseProjeto)}
+            aria-invalid={erros.fase ? true : undefined}
+            aria-describedby={descricaoDe('fase')}
             className={`${CLASSES_CAMPO} cursor-pointer`}
           >
-            {STATUS_MISSAO.map((status) => (
-              <option key={status} value={status}>
-                {ROTULOS_STATUS[status]}
+            {FASES_PROJETO.map((fase) => (
+              <option key={fase} value={fase}>
+                {ROTULOS_FASE[fase]}
               </option>
             ))}
           </select>
-          {erros.status && <MensagemErroCampo id={id('status-erro')} mensagem={erros.status} />}
+          {erros.fase && <MensagemErroCampo id={id('fase-erro')} mensagem={erros.fase} />}
         </div>
       )}
 
       {apagaParteTecnica && (
         <div className="flex flex-col gap-3 rounded-md border border-atencao/70 bg-superficie-alta p-4">
           <p id={id('aviso-perda')} className="text-sm text-texto">
-            Ao salvar como Geral, o estilo, as capacidades e a arquitetura deste projeto serão apagados.
+            Ao salvar com este tipo, o estilo, as capacidades e a arquitetura deste projeto serão apagados.
           </p>
           <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-texto">
             <input

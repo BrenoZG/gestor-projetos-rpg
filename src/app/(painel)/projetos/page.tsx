@@ -3,17 +3,21 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 
+import { CabecalhoPagina, CLASSES_PAGINA } from '@/componentes/cabecalho-pagina';
 import { atraso, COLUNAS } from '@/componentes/missoes/colunas';
 import { QuadroMissoes } from '@/componentes/missoes/quadro-missoes';
 import { CLASSES_ACAO_PRINCIPAL } from '@/componentes/tela-sistema';
 import { ErroDeMissao, listarMissoes, type Missao } from '@/dados/missoes';
-import { MEDALHAS, medalhasDoPersonagem, nivelConquistado } from '@/dominio/progressao/medalhas';
-import { calcularNivel } from '@/dominio/progressao/progressao';
+import { dataEmSaoPaulo } from '@/dominio/hoje/hoje';
+import { FASES_TERMINADAS } from '@/dominio/missoes/campos';
 import { registrarEvento } from '@/lib/log';
 import { extrairNonce } from '@/lib/seguranca/csp';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 
-import { carregarPersonagem, type PersonagemDoJogo } from './carregar-personagem';
+/**
+ * Quadro dos projetos por fase (D3), com os números que dizem como está o
+ * trabalho: em andamento, no ar, atrasados e pausados.
+ */
 
 async function carregarMissoes(): Promise<Missao[]> {
   await connection();
@@ -25,7 +29,7 @@ async function carregarMissoes(): Promise<Missao[]> {
       operacao: erro.operacao,
       codigo: erro.codigo ?? 'desconhecido',
     });
-    throw new Error('Não foi possível carregar as missões.');
+    throw new Error('Não foi possível carregar os projetos.');
   }
 }
 
@@ -34,29 +38,30 @@ async function lerNonce(): Promise<string | undefined> {
   return extrairNonce((await headers()).get('content-security-policy'));
 }
 
-function Estatisticas({ missoes, personagem }: { missoes: readonly Missao[]; personagem: PersonagemDoJogo }) {
-  const concluidas = missoes.filter((missao) => missao.status === 'concluido').length;
-  // Mesma trilha do nível do HUD e das medalhas: Desenvolvedor (RN-18).
-  const xp = personagem.xp.desenvolvedor;
-  const nivel = nivelConquistado(personagem.nivelMaximo, calcularNivel(xp));
-  const medalhas = medalhasDoPersonagem(nivel).filter((medalha) => medalha.conquistada).length;
+function Estatisticas({ missoes }: { missoes: readonly Missao[] }) {
+  const hoje = dataEmSaoPaulo(new Date());
+  const contar = (filtro: (missao: Missao) => boolean) => String(missoes.filter(filtro).length);
   const itens = [
-    { rotulo: 'Projetos ativos', valor: String(missoes.length - concluidas) },
-    { rotulo: 'Concluídas', valor: String(concluidas) },
-    { rotulo: 'XP Desenvolvedor', valor: xp.toLocaleString('pt-BR') },
-    { rotulo: 'Medalhas', valor: `${medalhas} / ${MEDALHAS.length}` },
+    {
+      rotulo: 'Em andamento',
+      valor: contar(({ fase }) => fase === 'desenho' || fase === 'desenvolvimento'),
+    },
+    { rotulo: 'Em produção', valor: contar(({ fase }) => fase === 'em_producao') },
+    {
+      rotulo: 'Atrasados',
+      valor: contar(({ fase, prazo }) => prazo !== null && prazo < hoje && !FASES_TERMINADAS.has(fase)),
+    },
+    { rotulo: 'Pausados', valor: contar(({ fase }) => fase === 'pausado') },
   ];
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {itens.map((item, indice) => (
         <div
           key={item.rotulo}
-          className={`entrada-suave ${atraso(indice)} flex min-w-36 flex-col gap-1 rounded-md border border-borda-forte bg-superficie/80 px-4 py-3`}
+          className={`entrada-suave ${atraso(indice)} flex flex-col gap-1 rounded-lg border border-borda bg-superficie px-4 py-3`}
         >
-          <dt className="font-mono text-[0.6875rem] tracking-[0.14em] text-texto-suave uppercase">
-            {item.rotulo}
-          </dt>
-          <dd className="font-display text-2xl font-extrabold">{item.valor}</dd>
+          <dt className="text-sm text-texto-suave">{item.rotulo}</dt>
+          <dd className="font-display text-2xl font-bold tabular-nums">{item.valor}</dd>
         </div>
       ))}
     </dl>
@@ -64,14 +69,10 @@ function Estatisticas({ missoes, personagem }: { missoes: readonly Missao[]; per
 }
 
 async function ConteudoQuadro() {
-  const [missoes, nonce, personagem] = await Promise.all([
-    carregarMissoes(),
-    lerNonce(),
-    carregarPersonagem(),
-  ]);
+  const [missoes, nonce] = await Promise.all([carregarMissoes(), lerNonce()]);
   return (
     <>
-      <Estatisticas missoes={missoes} personagem={personagem} />
+      <Estatisticas missoes={missoes} />
       <QuadroMissoes missoes={missoes} nonce={nonce} />
     </>
   );
@@ -79,11 +80,11 @@ async function ConteudoQuadro() {
 
 function QuadroCarregando() {
   return (
-    <div role="status" aria-label="Carregando os projetos" className="grid flex-1 gap-5 lg:grid-cols-3">
+    <div role="status" aria-label="Carregando os projetos" className="flex flex-1 gap-4 overflow-hidden">
       {COLUNAS.map((coluna) => (
         <div
           key={coluna.id}
-          className="min-h-80 animate-pulse rounded-md border border-borda bg-superficie/60 motion-reduce:animate-none"
+          className="min-h-80 w-72 shrink-0 animate-pulse rounded-lg border border-borda bg-superficie/60 motion-reduce:animate-none"
         />
       ))}
     </div>
@@ -96,28 +97,18 @@ function QuadroCarregando() {
  *
  * @returns Tela inicial do jogo.
  */
-export default function PaginaQuadro() {
+export default function PaginaProjetos() {
   return (
-    <div className="flex flex-1 flex-col gap-8 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="entrada-suave flex flex-col gap-2">
-          <span className="font-mono text-xs tracking-[0.2em] text-acento sm:text-sm">
-            [ SISTEMA ] · QUADRO DE PROJETOS
-          </span>
-          <h1 className="titulo-jogo font-display text-[clamp(2rem,5vw,3.5rem)] leading-none font-extrabold">
-            Quadro de Projetos
-          </h1>
-          <p className="max-w-2xl text-base leading-relaxed text-texto-suave sm:text-lg">
-            Seus projetos, do backlog à conclusão. Cada etapa vencida aproxima o próximo nível.
-          </p>
-        </div>
-        <Link
-          href="/missoes/nova"
-          className={`${CLASSES_ACAO_PRINCIPAL} entrada-suave [animation-delay:120ms] gap-2`}
-        >
-          <span aria-hidden="true">+</span> Novo projeto
-        </Link>
-      </div>
+    <div className={CLASSES_PAGINA}>
+      <CabecalhoPagina
+        titulo="Projetos"
+        descricao="Tudo o que você faz, por fase: da ideia ao que está no ar."
+        acao={
+          <Link href="/missoes/nova" className={`${CLASSES_ACAO_PRINCIPAL} gap-2`}>
+            <span aria-hidden="true">+</span> Novo projeto
+          </Link>
+        }
+      />
 
       <Suspense fallback={<QuadroCarregando />}>
         <ConteudoQuadro />

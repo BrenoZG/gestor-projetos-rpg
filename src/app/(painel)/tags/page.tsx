@@ -8,6 +8,7 @@ import { JanelaMissao } from '@/componentes/missoes/janela-missao';
 import { ListaTags } from '@/componentes/tags/lista-tags';
 import { ErroDeMissao } from '@/dados/missoes';
 import { listarTagsComUso, type TagComUso } from '@/dados/tags';
+import { ROTA_CONFIGURACOES } from '@/dominio/acesso/rotas';
 import { registrarEvento } from '@/lib/log';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 
@@ -49,7 +50,7 @@ async function ConteudoTags() {
  */
 export default function PaginaTags() {
   return (
-    <JanelaMissao rotulo="[ SISTEMA ] · TAGS" titulo="Tags" voltarPara="/" textoVoltar="Quadro de Projetos">
+    <JanelaMissao titulo="Tags" voltarPara={ROTA_CONFIGURACOES} textoVoltar="Configurações">
       <Suspense fallback={<CarregandoMissao />}>
         <ConteudoTags />
       </Suspense>

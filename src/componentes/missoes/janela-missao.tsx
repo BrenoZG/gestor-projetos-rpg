@@ -2,43 +2,34 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 /**
- * Moldura das telas de uma Missão (cadastro, detalhe, edição): link de volta,
- * rótulo do Sistema, título e uma Janela do Sistema com o conteúdo.
+ * Moldura das telas de um item (cadastro, detalhe, edição): link de volta,
+ * título e um painel com o conteúdo.
  *
- * @param props - Rótulo do topo, título (h1), destino do link de volta e conteúdo.
+ * @param props - Título (h1), destino e texto do link de volta, e conteúdo.
  */
 export function JanelaMissao({
-  rotulo,
   titulo,
   voltarPara,
   textoVoltar,
   children,
 }: {
-  rotulo: string;
   titulo: ReactNode;
   voltarPara: string;
   textoVoltar: string;
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-6 pb-28 sm:px-6 lg:py-10">
       <Link
         href={voltarPara}
-        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md font-mono text-sm text-texto-suave transition-colors duration-200 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm text-texto-suave transition-colors duration-200 hover:text-texto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
       >
         <span aria-hidden="true">←</span> {textoVoltar}
       </Link>
-      <header className="entrada-suave flex flex-col gap-2">
-        <span className="font-mono text-xs tracking-[0.2em] text-acento sm:text-sm">{rotulo}</span>
-        <h1 className="titulo-jogo font-display text-[clamp(1.75rem,5vw,3rem)] leading-tight font-extrabold break-words">
-          {titulo}
-        </h1>
-      </header>
-      <div className="aura-sistema entrada-janela w-full [animation-delay:120ms]">
-        <div className="janela-sistema">
-          <div className="janela-sistema-conteudo p-5 sm:p-8">{children}</div>
-        </div>
-      </div>
+      <h1 className="font-display text-[clamp(1.75rem,4vw,2.5rem)] leading-tight font-bold break-words">
+        {titulo}
+      </h1>
+      <div className="entrada-suave rounded-lg border border-borda bg-superficie p-5 sm:p-8">{children}</div>
     </div>
   );
 }

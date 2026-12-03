@@ -18,7 +18,7 @@ type Estado =
   | { tipo: 'erro' };
 
 /** Nome de reserva, se o cabeçalho não trouxer um (não deve acontecer). */
-const NOME_RESERVA = 'gestor-projetos.json';
+const NOME_RESERVA = 'painel-trabalho-gestao.json';
 
 function plural(quantidade: number, singular: string, plural: string): string {
   return `${quantidade} ${quantidade === 1 ? singular : plural}`;
@@ -26,8 +26,8 @@ function plural(quantidade: number, singular: string, plural: string): string {
 
 function textoDoSucesso(nome: string, resumo: ResumoDoArquivo | null): string {
   if (!resumo) return `Arquivo ${nome} baixado.`;
-  const projetos = plural(resumo.projetos, 'Projeto', 'Projetos');
-  const atualizacoes = plural(resumo.atualizacoes, 'Atualização', 'Atualizações');
+  const projetos = plural(resumo.projetos, 'projeto', 'projetos');
+  const atualizacoes = plural(resumo.atualizacoes, 'tarefa', 'tarefas');
   return `Arquivo ${nome} baixado: ${projetos}, ${atualizacoes}.`;
 }
 
@@ -72,7 +72,7 @@ function salvarArquivo(conteudo: Blob, nome: string): void {
 }
 
 /**
- * Seção Backup da Ficha: baixa todos os dados do usuário em JSON (RF-14).
+ * Seção Backup das Configurações: baixa todos os dados do usuário em JSON (RF-14).
  *
  * É um link para `/api/exportar`: sem JavaScript, o navegador baixa direto.
  * Com JavaScript, o clique busca o arquivo para mostrar "gerando", o sucesso
@@ -103,15 +103,15 @@ export function ExportarDados() {
   return (
     <section
       aria-labelledby="titulo-backup"
-      className="flex flex-col gap-3 rounded-md border border-borda-forte bg-superficie px-4 py-4"
+      className="flex flex-col gap-3 rounded-lg border border-borda bg-superficie p-5"
     >
-      <h2 id="titulo-backup" className="font-mono text-xs tracking-[0.2em] text-texto-suave">
-        BACKUP
+      <h2 id="titulo-backup" className="font-display text-lg font-bold">
+        Exportar meus dados
       </h2>
-      <p className="font-display text-lg font-extrabold">Exportar meus dados</p>
       <p id="ajuda-backup" className="text-sm text-texto-suave">
-        Baixa um arquivo JSON com seus Projetos, Atualizações, stacks, tags, links, personagem e o histórico
-        de XP. Guarde em local seguro: o arquivo não tem senha.
+        Baixa um arquivo JSON com seus projetos, tarefas, clientes, stacks, tags, links e os dados da versão
+        antiga (personagem e XP). Guarde em local seguro: o arquivo não tem senha e traz o contato dos
+        clientes.
       </p>
       <a
         href={ROTA_EXPORTAR}

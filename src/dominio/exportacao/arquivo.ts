@@ -62,10 +62,10 @@ export function montarArquivoExport(dados: DadosExportados, agora: Date): Arquiv
  * Nome do arquivo com o dia de São Paulo: exportar às 23h30 não sai com a data de amanhã.
  *
  * @param agora - Hora do export.
- * @returns Ex.: "gestor-projetos-2026-10-31.json".
+ * @returns Ex.: "painel-trabalho-gestao-2026-10-31.json".
  */
 export function nomeDoArquivoExport(agora: Date): string {
-  return `gestor-projetos-${FORMATO_DIA.format(agora)}.json`;
+  return `painel-trabalho-gestao-${FORMATO_DIA.format(agora)}.json`;
 }
 
 const PADRAO_NOME_NO_CABECALHO = /filename="([^"]+)"/;

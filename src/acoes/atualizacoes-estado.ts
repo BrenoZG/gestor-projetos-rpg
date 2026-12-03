@@ -4,7 +4,7 @@
  * que o Zod não entre no bundle do navegador (ver `missoes-estado.ts`).
  */
 
-export type CampoAtualizacao = 'titulo' | 'descricao' | 'projetoId';
+export type CampoAtualizacao = 'titulo' | 'descricao' | 'projetoId' | 'prioridade' | 'prazo';
 
 export type ErrosAtualizacao = Partial<Record<CampoAtualizacao, string>>;
 

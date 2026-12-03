@@ -4,14 +4,13 @@
  * filtragem roda no navegador sobre as Missões que o Quadro já carregou.
  */
 
-import { LIMITES_MISSAO, TIPOS_PROJETO, type TipoProjeto } from './campos';
-import type { RankMissao } from './rank';
+import { LIMITES_MISSAO, PRIORIDADES, TIPOS_PROJETO, type Prioridade, type TipoProjeto } from './campos';
 
 export type FiltrosMissao = {
   busca: string;
   /** Stack (Desenvolvimento) ou ferramenta (Geral): as duas moram na mesma lista. */
   stack: string | null;
-  rank: RankMissao | null;
+  prioridade: Prioridade | null;
   tipo: TipoProjeto | null;
   tag: string | null;
 };
@@ -19,23 +18,27 @@ export type FiltrosMissao = {
 export const VISTAS = ['quadro', 'lista'] as const;
 export type Vista = (typeof VISTAS)[number];
 
-export const RANKS: readonly RankMissao[] = ['E', 'D', 'C', 'B', 'A', 'S'];
-
-export const FILTROS_VAZIOS: FiltrosMissao = { busca: '', stack: null, rank: null, tipo: null, tag: null };
+export const FILTROS_VAZIOS: FiltrosMissao = {
+  busca: '',
+  stack: null,
+  prioridade: null,
+  tipo: null,
+  tag: null,
+};
 
 /** A busca cabe num nome de Missão; o que passar disso não muda o resultado. */
 const TAMANHO_MAXIMO_BUSCA = LIMITES_MISSAO.nome.maximo;
 const TAMANHO_MAXIMO_STACK = LIMITES_MISSAO.nomeStack.maximo;
 const TAMANHO_MAXIMO_TAG = LIMITES_MISSAO.nomeTag.maximo;
 
-/** O mínimo de uma Missão que os filtros leem; Missão Geral não tem Rank (`null`). */
+/** O mínimo de uma Missão que os filtros leem. */
 type MissaoFiltravel = {
   nome: string;
   descricao: string;
   tipo: TipoProjeto;
   stacks: readonly string[];
   tags: readonly string[];
-  rank: RankMissao | null;
+  prioridade: Prioridade;
 };
 
 /**
@@ -56,7 +59,7 @@ export function normalizarTexto(texto: string): string {
  * Missões que batem com todos os filtros, na ordem recebida.
  *
  * @param missoes - Missões carregadas.
- * @param filtros - Busca (nome ou descrição), stack, Rank, tipo e tag; vazio ou `null` não filtra.
+ * @param filtros - Busca (nome ou descrição), stack, prioridade, tipo e tag; vazio ou `null` não filtra.
  * @returns As Missões que passam em todos os filtros.
  */
 export function filtrarMissoes<T extends MissaoFiltravel>(
@@ -73,7 +76,7 @@ export function filtrarMissoes<T extends MissaoFiltravel>(
         normalizarTexto(missao.nome).includes(busca) ||
         normalizarTexto(missao.descricao).includes(busca)) &&
       (stack === null || missao.stacks.some((item) => normalizarTexto(item) === stack)) &&
-      (filtros.rank === null || missao.rank === filtros.rank) &&
+      (filtros.prioridade === null || missao.prioridade === filtros.prioridade) &&
       (filtros.tipo === null || missao.tipo === filtros.tipo) &&
       (tag === null || missao.tags.some((item) => normalizarTexto(item) === tag)),
   );
@@ -89,14 +92,14 @@ export function filtrarMissoes<T extends MissaoFiltravel>(
 export function lerParametros(parametros: URLSearchParams): { filtros: FiltrosMissao; vista: Vista } {
   const stack = (parametros.get('stack') ?? '').trim().slice(0, TAMANHO_MAXIMO_STACK);
   const tag = (parametros.get('tag') ?? '').trim().slice(0, TAMANHO_MAXIMO_TAG);
-  const rank = parametros.get('rank');
+  const prioridade = parametros.get('prioridade');
   const tipo = parametros.get('tipo');
   const vista = parametros.get('vista');
   return {
     filtros: {
       busca: (parametros.get('busca') ?? '').slice(0, TAMANHO_MAXIMO_BUSCA),
       stack: stack === '' ? null : stack,
-      rank: RANKS.find((item) => item === rank) ?? null,
+      prioridade: PRIORIDADES.find((item) => item === prioridade) ?? null,
       tipo: TIPOS_PROJETO.find((item) => item === tipo) ?? null,
       tag: tag === '' ? null : tag,
     },
@@ -115,7 +118,7 @@ export function escreverParametros(filtros: FiltrosMissao, vista: Vista): string
   const parametros = new URLSearchParams();
   if (filtros.busca.trim() !== '') parametros.set('busca', filtros.busca);
   if (filtros.stack !== null) parametros.set('stack', filtros.stack);
-  if (filtros.rank !== null) parametros.set('rank', filtros.rank);
+  if (filtros.prioridade !== null) parametros.set('prioridade', filtros.prioridade);
   if (filtros.tipo !== null) parametros.set('tipo', filtros.tipo);
   if (filtros.tag !== null) parametros.set('tag', filtros.tag);
   if (vista !== 'quadro') parametros.set('vista', vista);
@@ -132,24 +135,10 @@ export function haFiltroAtivo(filtros: FiltrosMissao): boolean {
   return (
     filtros.busca.trim() !== '' ||
     filtros.stack !== null ||
-    filtros.rank !== null ||
+    filtros.prioridade !== null ||
     filtros.tipo !== null ||
     filtros.tag !== null
   );
-}
-
-/**
- * Explica uma lista vazia quando a causa é a própria combinação de filtros:
- * Projeto Geral não tem Rank (RN-15), então Rank com tipo Geral nunca traz nada.
- *
- * @param filtros - Filtros atuais.
- * @returns O texto da dica, ou `null` quando a combinação pode trazer resultado.
- */
-export function dicaSemResultado(filtros: FiltrosMissao): string | null {
-  if (filtros.tipo === 'geral' && filtros.rank !== null) {
-    return 'Projetos Gerais não têm Rank. Tire o filtro de Rank para vê-los.';
-  }
-  return null;
 }
 
 /**

@@ -9,7 +9,10 @@ const VALIDA = {
   arquitetura: ' Monolito Next.js com Supabase. ',
   estilo: 'monolito',
   capacidades: ['ci_cd', 'autenticacao', 'ci_cd'],
-  status: 'backlog',
+  fase: 'ideia',
+  prioridade: '',
+  prazo: '',
+  clienteId: '',
   stacks: ['Next.js', ' next.js', 'Supabase'],
   tags: [],
   link_url: [],
@@ -20,7 +23,10 @@ const GERAL = {
   tipo: 'geral',
   nome: 'Revenda na Shopee',
   descricao: 'Testar a revenda de acessórios.',
-  status: 'backlog',
+  fase: 'ideia',
+  prioridade: '',
+  prazo: '',
+  clienteId: '',
   stacks: [],
   tags: ['Revenda'],
   link_url: [],
@@ -56,7 +62,10 @@ describe('validarFormularioMissao', () => {
         arquitetura: 'Monolito Next.js com Supabase.',
         estilo: 'monolito',
         capacidades: ['autenticacao', 'ci_cd'],
-        status: 'backlog',
+        fase: 'ideia',
+        prioridade: 'media',
+        prazo: null,
+        clienteId: null,
         stacks: ['Next.js', 'Supabase'],
         tags: [],
         links: [],
@@ -121,8 +130,45 @@ describe('validarFormularioMissao', () => {
     expect(resultado.ok && resultado.dados.tipo === 'dev' && resultado.dados.capacidades).toEqual(esperadas);
   });
 
-  it.each(['arquivado', 'Backlog', ''])('recusa o status %j', (status) => {
-    expect(erroDe('status', status)).toBe('Escolha Backlog, Desenvolvimento ou Concluído.');
+  it.each(['arquivado', 'Ideia', 'backlog', ''])('recusa a fase %j no cadastro', (fase) => {
+    expect(erroDe('fase', fase)).toBe('Escolha a fase do projeto.');
+  });
+
+  it.each([
+    ['', 'media'],
+    [undefined, 'media'],
+    ['alta', 'alta'],
+    ['baixa', 'baixa'],
+  ])('lê a prioridade %j como %j', (prioridade, esperada) => {
+    const resultado = comCampo('prioridade', prioridade);
+    expect(resultado.ok && resultado.dados.prioridade).toBe(esperada);
+  });
+
+  it.each(['urgente', 'Alta'])('recusa a prioridade %j', (prioridade) => {
+    expect(erroDe('prioridade', prioridade)).toBe('Escolha a prioridade: alta, média ou baixa.');
+  });
+
+  it('aceita o prazo como data de calendário', () => {
+    const resultado = comCampo('prazo', '2026-12-31');
+    expect(resultado.ok && resultado.dados.prazo).toBe('2026-12-31');
+  });
+
+  it.each(['2026-02-31', '31/12/2026', '20260-01-01', '1999-12-31'])('recusa o prazo %j', (prazo) => {
+    expect(erroDe('prazo', prazo)).toBe('Informe uma data válida para o prazo.');
+  });
+
+  it('aceita o cliente pelo id', () => {
+    const id = '5f0c3a8e-2b1d-4c6e-9a7f-1e2d3c4b5a69';
+    const resultado = comCampo('clienteId', id);
+    expect(resultado.ok && resultado.dados.clienteId).toBe(id);
+  });
+
+  it('recusa um cliente que não é um id', () => {
+    const resultado = comCampo('clienteId', 'cliente-1');
+    // A chave é `cliente`: é nela que o formulário mostra a mensagem.
+    expect(resultado.ok ? {} : resultado.erros).toEqual({
+      cliente: 'Escolha um dos seus clientes, ou nenhum.',
+    });
   });
 
   it.each([
@@ -152,22 +198,45 @@ describe('validarFormularioMissao', () => {
     const resultado = validarFormularioMissao({ tipo: 'dev' }, 'criar');
     expect(resultado.ok).toBe(false);
     expect(Object.keys(resultado.ok ? {} : resultado.erros).sort()).toEqual(
-      ['arquitetura', 'descricao', 'estilo', 'nome', 'stacks', 'status'].sort(),
+      ['arquitetura', 'descricao', 'estilo', 'fase', 'nome', 'stacks'].sort(),
     );
   });
 
   it('sem tipo, aponta o tipo e os campos comuns', () => {
     const resultado = validarFormularioMissao({}, 'criar');
     expect(resultado.ok ? {} : resultado.erros).toEqual({
-      tipo: 'Escolha o tipo do projeto: Desenvolvimento ou Geral.',
+      tipo: 'Escolha o tipo do projeto: Software, Conteúdo, Serviço para cliente ou Geral.',
       nome: 'O nome precisa ter de 3 a 80 caracteres.',
       descricao: 'A descrição é obrigatória.',
-      status: 'Escolha Backlog, Desenvolvimento ou Concluído.',
+      fase: 'Escolha a fase do projeto.',
     });
   });
 
   it.each(['DEV', 'vendas', ''])('recusa o tipo %j', (tipo) => {
-    expect(erroDe('tipo', tipo)).toBe('Escolha o tipo do projeto: Desenvolvimento ou Geral.');
+    expect(erroDe('tipo', tipo)).toBe(
+      'Escolha o tipo do projeto: Software, Conteúdo, Serviço para cliente ou Geral.',
+    );
+  });
+});
+
+describe('validarFormularioMissao: tipos sem parte técnica (RN-15)', () => {
+  it.each(['conteudo', 'servico'])('aceita o tipo %j sem stacks e descarta os campos técnicos', (tipo) => {
+    const resultado = validarFormularioMissao(
+      { ...GERAL, tipo, estilo: 'monolito', arquitetura: 'x' },
+      'criar',
+    );
+    expect(resultado.ok && resultado.dados).toEqual({
+      tipo,
+      nome: 'Revenda na Shopee',
+      descricao: 'Testar a revenda de acessórios.',
+      fase: 'ideia',
+      prioridade: 'media',
+      prazo: null,
+      clienteId: null,
+      stacks: [],
+      tags: ['Revenda'],
+      links: [],
+    });
   });
 });
 
@@ -183,7 +252,10 @@ describe('validarFormularioMissao: Missão Geral (RN-15)', () => {
         tipo: 'geral',
         nome: 'Revenda na Shopee',
         descricao: 'Testar a revenda de acessórios.',
-        status: 'backlog',
+        fase: 'ideia',
+        prioridade: 'media',
+        prazo: null,
+        clienteId: null,
         stacks: [],
         tags: ['Revenda'],
         links: [],
@@ -211,7 +283,7 @@ describe('validarFormularioMissao: Missão Geral (RN-15)', () => {
 
   it('junta os erros de uma Missão Geral sem os campos técnicos', () => {
     const resultado = validarFormularioMissao({ tipo: 'geral' }, 'criar');
-    expect(Object.keys(resultado.ok ? {} : resultado.erros).sort()).toEqual(['descricao', 'nome', 'status']);
+    expect(Object.keys(resultado.ok ? {} : resultado.erros).sort()).toEqual(['descricao', 'fase', 'nome']);
   });
 });
 
@@ -305,14 +377,14 @@ describe('validarFormularioMissao: links (RF-26, RN-17)', () => {
 });
 
 describe('validarFormularioMissao: modo editar', () => {
-  it('não lê o status: a edição não muda o status', () => {
-    const resultado = validarFormularioMissao({ ...VALIDA, status: 'concluido' }, 'editar');
-    expect(resultado.ok && resultado.dados.status).toBeNull();
+  it('não lê a fase: a edição não muda a fase', () => {
+    const resultado = validarFormularioMissao({ ...VALIDA, fase: 'encerrado' }, 'editar');
+    expect(resultado.ok && resultado.dados.fase).toBeNull();
   });
 
-  it('aceita a edição sem o campo status', () => {
-    const { status: _status, ...semStatus } = VALIDA;
-    expect(validarFormularioMissao(semStatus, 'editar').ok).toBe(true);
+  it('aceita a edição sem o campo fase', () => {
+    const { fase: _fase, ...semFase } = VALIDA;
+    expect(validarFormularioMissao(semFase, 'editar').ok).toBe(true);
   });
 });
 

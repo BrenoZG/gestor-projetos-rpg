@@ -5,16 +5,15 @@ import { test as setup } from '@playwright/test';
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
-import { definirPersonagemDoUsuarioDeTeste } from './apoio/banco-local';
 import { ARQUIVO_SESSAO, ARQUIVO_TOKEN } from './apoio/caminhos';
 import { EMAIL_TESTE, lerSupabaseLocal } from './apoio/supabase-local';
 
 /**
  * Cria (se preciso) o usuário de teste no Supabase local, abre uma sessão pela
  * API admin (o login real pelo GitHub não é automatizável) e grava os cookies
- * no formato do `@supabase/ssr`, que o app lê. Também apaga as Missões que
- * sobraram de execuções anteriores e dá uma Classe ao personagem, para cada
- * execução começar do mesmo ponto.
+ * no formato do `@supabase/ssr`, que o app lê. Também apaga os projetos e os
+ * clientes que sobraram de execuções anteriores, para cada execução começar
+ * do mesmo ponto.
  */
 setup('sessão do usuário de teste', async () => {
   const { url, chavePublica, chaveSecreta } = lerSupabaseLocal();
@@ -57,11 +56,10 @@ setup('sessão do usuário de teste', async () => {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${sessao.session.access_token}` } },
   });
-  const { error: erroLimpeza } = await comoUsuario.from('projetos').delete().not('id', 'is', null);
-  if (erroLimpeza) throw erroLimpeza;
-  // Sem Classe, toda tela do jogo manda para a escolha (RF-17): os specs
-  // começam com uma; o do 1º acesso a apaga e devolve.
-  definirPersonagemDoUsuarioDeTeste({ classe: 'arquimago_dados' });
+  for (const tabela of ['projetos', 'clientes'] as const) {
+    const { error: erroLimpeza } = await comoUsuario.from(tabela).delete().not('id', 'is', null);
+    if (erroLimpeza) throw erroLimpeza;
+  }
 
   await mkdir(dirname(ARQUIVO_SESSAO), { recursive: true });
   await writeFile(

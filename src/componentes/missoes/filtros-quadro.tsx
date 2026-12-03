@@ -2,12 +2,10 @@
 
 import { useId } from 'react';
 
-import { ROTULOS_TIPO, TIPOS_PROJETO } from '@/dominio/missoes/campos';
+import { PRIORIDADES, ROTULOS_PRIORIDADE, ROTULOS_TIPO, TIPOS_PROJETO } from '@/dominio/missoes/campos';
 import {
   FILTROS_VAZIOS,
-  RANKS,
   VISTAS,
-  dicaSemResultado,
   haFiltroAtivo,
   opcoesDoFiltro,
   type FiltrosMissao,
@@ -48,7 +46,6 @@ export function FiltrosQuadro({
 }) {
   const base = useId();
   const ativo = haFiltroAtivo(filtros);
-  const dica = dicaSemResultado(filtros);
 
   return (
     <div className="flex flex-col gap-3">
@@ -116,24 +113,24 @@ export function FiltrosQuadro({
             </select>
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor={`${base}-rank`} className={CLASSES_ROTULO}>
-              Rank
+            <label htmlFor={`${base}-prioridade`} className={CLASSES_ROTULO}>
+              Prioridade
             </label>
             <select
-              id={`${base}-rank`}
-              value={filtros.rank ?? ''}
+              id={`${base}-prioridade`}
+              value={filtros.prioridade ?? ''}
               onChange={(evento) =>
                 aoMudarFiltros({
                   ...filtros,
-                  rank: RANKS.find((rank) => rank === evento.target.value) ?? null,
+                  prioridade: PRIORIDADES.find((item) => item === evento.target.value) ?? null,
                 })
               }
               className={`${CLASSES_CAMPO} cursor-pointer`}
             >
-              <option value="">Todos</option>
-              {RANKS.map((rank) => (
-                <option key={rank} value={rank}>
-                  {rank}
+              <option value="">Todas</option>
+              {PRIORIDADES.map((prioridade) => (
+                <option key={prioridade} value={prioridade}>
+                  {ROTULOS_PRIORIDADE[prioridade]}
                 </option>
               ))}
             </select>
@@ -182,8 +179,6 @@ export function FiltrosQuadro({
           {ativo
             ? `Mostrando ${exibidas} de ${total} projetos`
             : `${total} ${total === 1 ? 'projeto' : 'projetos'}`}
-          {/* A dica visível fica fora desta região: sem isto, o leitor de tela não ouviria o motivo. */}
-          {dica && <span className="sr-only"> {dica}</span>}
         </p>
         {ativo && (
           <button

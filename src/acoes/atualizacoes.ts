@@ -5,8 +5,6 @@ import { revalidatePath } from 'next/cache';
 import type { EstadoFormularioAtualizacao } from '@/acoes/atualizacoes-estado';
 import { mensagemDoErroDaAtualizacao, validarFormularioAtualizacao } from '@/acoes/atualizacoes-validacao';
 import { clienteComSessao, ehIdValido } from '@/acoes/checagens';
-import { prepararConclusaoDaAtualizacao } from '@/acoes/conclusao';
-import { sincronizarNivelMaximo } from '@/acoes/nivel';
 import type { ResultadoMovimento } from '@/acoes/missoes-estado';
 import {
   apagarAtualizacao,
@@ -16,7 +14,6 @@ import {
 } from '@/dados/atualizacoes';
 import { ErroDeMissao, type ResultadoGravacao } from '@/dados/missoes';
 import { ROTA_INICIAL } from '@/dominio/acesso/rotas';
-import { recompensaDaConclusao, type Recompensa } from '@/dominio/gamificacao/recompensa';
 import { ehStatusMissao } from '@/dominio/missoes/campos';
 import { registrarEvento } from '@/lib/log';
 
@@ -40,6 +37,8 @@ function lerFormulario(formulario: FormData): Record<string, unknown> {
     titulo: formulario.get('titulo'),
     descricao: formulario.get('descricao'),
     projetoId: formulario.get('projetoId'),
+    prioridade: formulario.get('prioridade'),
+    prazo: formulario.get('prazo'),
   };
 }
 
@@ -88,7 +87,6 @@ export async function criarAtualizacao(
   const validacao = validarFormularioAtualizacao(lerFormulario(formulario));
   if (!validacao.ok) return { ...estadoAnterior, erros: validacao.erros, mensagem: null };
   const resultado = await gravarAtualizacaoNova(supabase, validacao.dados);
-  if (resultado.ok) await sincronizarNivelMaximo(supabase);
   return respostaDaGravacao(estadoAnterior, resultado, 'criar_atualizacao');
 }
 
@@ -117,40 +115,28 @@ export async function editarAtualizacao(
 }
 
 /**
- * Muda o status de uma Atualização sem abrir a edição. Repetir o status atual
- * não muda nada. Ao concluir, o XP é gravado junto com o status (RN-06).
+ * Muda o status de uma tarefa sem abrir a edição. Repetir o status atual não
+ * muda nada; concluir tira a tarefa de Hoje (trigger do banco).
  *
- * @param id - Atualização (vem do cliente; validado aqui).
+ * @param id - Tarefa (vem do cliente; validado aqui).
  * @param status - Novo status (só os 3 valores valem).
- * @returns `ok` (com a recompensa, se concluiu agora), ou a mensagem para a tela.
+ * @returns `ok`, ou a mensagem para a tela.
  */
 export async function mudarStatusDaAtualizacao(id: string, status: string): Promise<ResultadoMovimento> {
   const supabase = await clienteComSessao();
   if (!ehIdValido(id) || typeof status !== 'string' || !ehStatusMissao(status)) {
     return { ok: false, mensagem: ATUALIZACAO_INEXISTENTE };
   }
-  let recompensa: Recompensa | undefined;
   try {
-    const preparo = status === 'concluido' ? await prepararConclusaoDaAtualizacao(supabase, id) : null;
-    if (status === 'concluido' && !preparo) return { ok: false, mensagem: ATUALIZACAO_INEXISTENTE };
-    const { situacao, xpGanho } = await gravarStatusDaAtualizacao(
-      supabase,
-      id,
-      status,
-      preparo?.recompensa ?? null,
-    );
+    const situacao = await gravarStatusDaAtualizacao(supabase, id, status);
     if (situacao === 'inexistente') return { ok: false, mensagem: ATUALIZACAO_INEXISTENTE };
-    if (situacao === 'movida' && preparo) {
-      recompensa = recompensaDaConclusao(preparo.avaliacao, xpGanho, preparo.trilha);
-    }
   } catch (erro) {
     if (!(erro instanceof ErroDeMissao)) throw erro;
     registrarFalha(erro.operacao, erro.codigo);
     return FALHA_AO_GRAVAR;
   }
-  if (recompensa?.tipo === 'xp') await sincronizarNivelMaximo(supabase);
   revalidarTelas();
-  return recompensa ? { ok: true, recompensa } : { ok: true };
+  return { ok: true };
 }
 
 /**

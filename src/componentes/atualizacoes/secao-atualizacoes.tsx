@@ -10,11 +10,10 @@ import { FormularioAtualizacao } from './formulario-atualizacao';
 import { ListaAtualizacoes } from './lista-atualizacoes';
 
 /**
- * Seção "Atualizações" no fim da ficha da Missão (RF-05 a RF-09): o
- * formulário de registro e o histórico, da mais recente para a mais antiga
- * pela data de criação.
+ * Seção "Tarefas" no fim do detalhe do projeto (RF-05 a RF-09): o formulário
+ * de registro e a lista, da mais recente para a mais antiga pela criação.
  *
- * @param props - Missão dona, histórico, Missões para mover e se o histórico falhou ao carregar.
+ * @param props - Projeto dono, tarefas, projetos para mover e se a lista falhou ao carregar.
  */
 export function SecaoAtualizacoes({
   projetoId,
@@ -30,28 +29,28 @@ export function SecaoAtualizacoes({
   return (
     <section aria-labelledby="titulo-atualizacoes" className="flex flex-col gap-5 border-t border-borda pt-6">
       <h3 id="titulo-atualizacoes" className={CLASSES_ROTULO}>
-        Atualizações · {atualizacoes.length}
+        Tarefas · {atualizacoes.length}
       </h3>
 
       <div className="rounded-md border border-borda bg-fundo/40 p-4">
         <FormularioAtualizacao
-          rotulo="Nova atualização"
+          rotulo="Nova tarefa"
           acao={criarAtualizacao}
-          inicial={{ titulo: '', descricao: '', projetoId }}
-          rotuloEnviar="Registrar atualização"
+          inicial={{ titulo: '', descricao: '', prioridade: 'media', prazo: '', projetoId }}
+          rotuloEnviar="Adicionar tarefa"
         />
       </div>
 
       {falhouAoCarregar ? (
-        <AvisoErro titulo="Histórico indisponível.">
-          Não foi possível carregar as atualizações. Recarregue a página em instantes.
+        <AvisoErro titulo="Tarefas indisponíveis.">
+          Não foi possível carregar as tarefas. Recarregue a página em instantes.
         </AvisoErro>
       ) : atualizacoes.length === 0 ? (
         <p className="rounded-md border border-dashed border-borda-campo px-6 py-8 text-center text-sm text-texto-suave">
-          Nenhuma atualização registrada ainda.
+          Nenhuma tarefa neste projeto ainda. Adicione a primeira acima.
         </p>
       ) : (
-        <ListaAtualizacoes atualizacoes={atualizacoes} missoes={missoes} rotulo="Histórico de atualizações" />
+        <ListaAtualizacoes atualizacoes={atualizacoes} missoes={missoes} rotulo="Tarefas do projeto" />
       )}
     </section>
   );
