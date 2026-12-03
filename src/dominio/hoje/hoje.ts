@@ -1,7 +1,7 @@
 import type { FaseProjeto, Prioridade } from '@/dominio/missoes/campos';
 
 /**
- * Regras da tela Hoje (D5, RF-21/22), sem I/O: recebe projetos e tarefas já
+ * Regras da tela Hoje (D5, RF-33, RN-23), sem I/O: recebe projetos e tarefas já
  * lidos e devolve as listas da tela. O "hoje" é o dia de São Paulo (RNF-05).
  */
 
