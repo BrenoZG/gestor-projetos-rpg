@@ -66,7 +66,7 @@ export function ColunaMissoes({
               Nada nesta coluna com os filtros atuais.
             </p>
           ) : (
-            <div className="slot-vazio flex flex-1 flex-col items-center justify-center gap-4 rounded-md border border-dashed border-borda-campo px-6 py-10 text-center">
+            <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-md border border-dashed border-borda-campo px-6 py-10 text-center">
               <p className="font-medium text-texto">{coluna.vazio}</p>
               <p className="text-sm text-texto-suave">{coluna.detalhe}</p>
             </div>
