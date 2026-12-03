@@ -11,6 +11,7 @@ import {
 
 const DADOS: DadosExportados = {
   personagem: { classe: 'guerreiro_backend', nivel_maximo: 3 },
+  clientes: [{ id: 'c1' }],
   projetos: [{ id: 'p1' }, { id: 'p2' }],
   stacks: [{ id: 's1' }],
   projeto_stacks: [{ projeto_id: 'p1', stack_id: 's1' }],
@@ -26,7 +27,7 @@ describe('montarArquivoExport', () => {
     const agora = new Date('2026-10-31T23:30:00.000Z');
     expect(montarArquivoExport(DADOS, agora)).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 1,
+      versao_formato: 2,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
@@ -76,6 +77,7 @@ describe('resumoDoArquivo', () => {
 describe('contarRegistros', () => {
   it('conta as linhas de cada tabela em lista', () => {
     expect(contarRegistros(DADOS)).toEqual({
+      clientes: 1,
       projetos: 2,
       stacks: 1,
       projeto_stacks: 1,
