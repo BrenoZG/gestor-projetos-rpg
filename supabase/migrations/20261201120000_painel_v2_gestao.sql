@@ -1,5 +1,5 @@
 -- Painel v2, Fase 1 (Gestão): clientes, fase de vida, prioridade, prazo e
--- itens fixados em Hoje (Mapa/planos/painel-v2, D3–D6, RF-20..23).
+-- itens fixados em Hoje (ADR-0012; docs/requisitos.md RF-30..34, RN-20..23).
 -- Só expande (operacao.md §4): a v1 no ar ignora as colunas novas, e o trigger
 -- projetos_a_fase_e_status mantém status e fase coerentes nos dois sentidos, então
 -- um rollback do app para a v1 continua funcionando.
@@ -22,7 +22,7 @@
 --   drop table public.clientes;
 --   recriar public.exportar_dados() de 20261031230000_exportar_dados.sql.
 
--- Clientes (D6, RF-23): o mínimo para tocar um trabalho, sem CPF nem endereço (LGPD, minimização).
+-- Clientes (D6, RF-32): o mínimo para tocar um trabalho, sem CPF nem endereço (LGPD, minimização).
 create table public.clientes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
@@ -40,7 +40,7 @@ create table public.clientes (
   constraint clientes_nome_unico unique (user_id, nome_normalizado)
 );
 
-comment on table public.clientes is 'Clientes do dono (RF-23): nome, empresa, um contato e observações. Dado pessoal: nunca em log.';
+comment on table public.clientes is 'Clientes do dono (RF-32): nome, empresa, um contato e observações. Dado pessoal: nunca em log.';
 comment on column public.clientes.contato is 'Um e-mail ou telefone (dado pessoal); a lista mostra mascarado.';
 
 create function public.registrar_atualizacao_do_cliente()
@@ -147,8 +147,9 @@ begin
     new.fase_alterada_em := now();
   end if;
 
-  -- Projeto que terminou sai de Hoje sozinho e libera a vaga.
-  if new.fase in ('pronto', 'encerrado') then
+  -- Projeto terminado (as fases que valem status Concluído) sai de Hoje sozinho e
+  -- libera a vaga; sem isto, um fixado em Produção ocuparia vaga sem aparecer (RN-21).
+  if new.fase in ('pronto', 'em_producao', 'encerrado') then
     new.fixado_hoje := false;
   end if;
   return new;
@@ -208,7 +209,7 @@ create trigger atualizacoes_desafixar_ao_concluir
   before insert or update on public.atualizacoes
   for each row execute function public.desafixar_atualizacao_concluida();
 
--- Limite de 5 fixados (RF-22), somando projetos e tarefas. A trava por usuário
+-- Limite de 5 fixados (RN-21), somando projetos e tarefas. A trava por usuário
 -- serializa duas fixações simultâneas, que de outro modo contariam 4 cada uma.
 create function public.conferir_limite_fixados()
 returns trigger
