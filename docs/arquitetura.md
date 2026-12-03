@@ -29,7 +29,7 @@ flowchart TB
     subgraph next[Aplicação Next.js]
         ui[UI · React Server/Client Components<br/>src/app, src/componentes]
         acoes[Server Actions<br/>src/acoes · orquestram casos de uso]
-        dominio[Domínio puro<br/>src/dominio · XP, Rank, nível, medalhas, validação]
+        dominio[Domínio puro<br/>src/dominio · fases, Hoje, prioridade, prazo, validação]
         dados[Acesso a dados<br/>src/dados · clientes Supabase]
     end
     pg[(Postgres<br/>RLS em todas as tabelas)]
@@ -49,49 +49,61 @@ flowchart TB
 
 O domínio não importa nada de infraestrutura: é testável em milissegundos e sobrevive a uma troca de banco ou framework.
 
-## 4. Fluxo crítico: concluir missão
+## 4. Fluxos críticos da 2.0 (ADR-0012)
+
+### 4.1 Mudar a fase de um Projeto
 
 ```mermaid
 sequenceDiagram
     actor U as Usuário
     participant UI as UI
     participant A as Server Action
-    participant D as Domínio
     participant DB as Postgres
 
-    U->>UI: Move o Projeto para Concluído (Quadro ou ficha)
-    UI->>A: moverMissao(id, 'concluido')
-    A->>DB: Lê o Projeto, as Atualizações concluídas e se já houve XP de conclusão (RLS)
-    A->>D: avaliarConclusaoProjeto(...)
-    D-->>A: { xp } ou o motivo: trava de 24 h ou XP já recebido
-    A->>DB: rpc mudar_status_missao(id, status, xp, rank)
-    Note over DB: Uma transação: atualiza o status e insere no ledger<br/>com UNIQUE(user_id, referencia_id, tipo), snapshots e trilha
-    DB-->>A: { situacao, xp_ganho }
-    A-->>UI: { ok, recompensa }
-    UI-->>U: Aviso (+XP, trava ou já recebido); o HUD soma o ledger de novo
+    U->>UI: Move o Projeto de coluna (Quadro) ou troca a fase (detalhe)
+    UI->>UI: Mostra a fase nova na hora (useOptimistic)
+    UI->>A: moverMissao(id, fase)
+    A->>A: Confere a sessão e valida a fase (allowlist das 7)
+    A->>DB: UPDATE projetos SET fase WHERE id AND fase <> nova (RLS)
+    Note over DB: Trigger projetos_a_fase_e_status (RN-20):<br/>deriva o status da v1, grava fase_alterada_em<br/>e solta de Hoje se a fase terminou
+    DB-->>A: linha alterada, nenhuma (já estava) ou inexistente
+    A-->>UI: { ok } ou erro genérico
+    UI-->>U: Fase confirmada, ou volta à anterior com aviso
 ```
 
-Criar Projeto ou Atualização segue o mesmo desenho (`salvar_missao_v4`, `criar_atualizacao`). Excluir revoga o XP de criação por trigger, inclusive na cascata (ADR-0011). Depois de dar XP, a ação guarda o nível de Desenvolvedor em `personagem.nivel_maximo` pela `registrar_nivel_maximo` (M4), que só aumenta o valor; uma falha ali só vai para o log, porque a tela usa o maior entre o máximo e o nível atual.
+O `WHERE fase <> nova` (`.neq` em `mudarColuna`) torna a ação **idempotente**: repetir o mesmo movimento não grava nada nem muda a data da fase. Sem linha alterada, uma leitura separa "já estava nessa fase" de "não existe ou é de outro usuário".
 
-A cinemática de level up (M5) não depende de a ação devolver "subiu": o HUD, renderizado de novo depois de toda ação que dá XP (inclusive a criação, que termina em redirect), compara o nível conquistado com `personagem.nivel_visto`. Ao fechar a cinemática, a Server Action `marcarConquistaVista` sincroniza o `nivel_maximo` e grava o visto pela `marcar_conquista_vista`. No navegador, o `ProvedorSistema` (layout do jogo) mostra uma janela de cada vez: a ação de mudar status reserva a fila antes de chamar o servidor, e a Janela do Sistema da conclusão abre e fecha antes da cinemática.
+**Por que trigger, e não a ação:** a v1.0.2 só entende o `status`. Com o trigger nos dois sentidos, a v1 e a v2 leem e gravam o mesmo banco sem divergir, e o rollback do deploy continua possível durante a Fase 1.
 
-**Por que a função SQL:** o cliente Supabase não abre transação. Atualizar o status e gravar o XP em duas chamadas permite um estado inconsistente (missão concluída sem XP) se a segunda falhar (ADR-0003).
+### 4.2 Fixar em Hoje
 
-## 5. Ciclo de vida do status
+`fixarItemEmHoje(tipo, id, fixar)` grava `fixado_hoje` pelo mesmo `mudarColuna`. O limite de 5 (RN-21) é do banco: o trigger `conferir_limite_fixados` trava por usuário (`pg_advisory_xact_lock`), soma os fixados de `projetos` e `atualizacoes` e recusa o 6º com o SQLSTATE `GF001`, que a ação traduz em aviso. Conferir só na aplicação deixaria dois cliques simultâneos passarem juntos do limite.
+
+Criar e editar Projeto passam por uma função SQL (`salvar_missao_v5`), porque o cliente Supabase não abre transação: o projeto, suas stacks, tags e links são gravados juntos ou nada é gravado (ADR-0003).
+
+### 4.3 Histórico: XP na v1
+
+Até a 1.x, concluir um Projeto passava por `mudar_status_missao` e gravava XP num ledger (`eventos_xp`), com trava de 24 h, Rank e cinemática de nível (ADR-0003, ADR-0011, [`gamificacao.md`](gamificacao.md)). Na 2.0 a interface não chama mais essas funções; elas e as tabelas ficam no banco até a Fase 3, só para o rollback.
+
+## 5. Ciclo de vida da fase
 
 ```mermaid
 stateDiagram-v2
-    state "Concluído" as Concluido
-    [*] --> Backlog
-    Backlog --> Desenvolvimento: iniciar (grava ingresso)
-    Desenvolvimento --> Backlog: pausar
-    Desenvolvimento --> Concluido: concluir (XP se ≥ 24 h)
-    Backlog --> Concluido: concluir (sem XP de conclusão)
-    Concluido --> Desenvolvimento: reabrir (XP mantido)
-    Concluido --> Backlog: reabrir (XP mantido)
+    state "Em produção" as EmProducao
+    [*] --> Ideia
+    Ideia --> Desenho
+    Desenho --> Desenvolvimento
+    Desenvolvimento --> Pronto
+    Pronto --> EmProducao
+    EmProducao --> Encerrado
+    Ideia --> Pausado
+    Desenho --> Pausado
+    Desenvolvimento --> Pausado
+    Pausado --> Desenvolvimento: retomar
+    Encerrado --> [*]
 ```
 
-Vale para Projetos. Atualizações seguem o mesmo ciclo, sem a trava de 24 h.
+O caminho acima é o comum, não uma trava: o Quadro permite mover para qualquer fase. Status da v1 derivado (RN-20): Ideia, Desenho e Pausado → `backlog`; Desenvolvimento → `desenvolvimento`; Pronto, Em produção e Encerrado → `concluido`. Tarefas mantêm os 3 status (D15).
 
 ## 6. Segurança
 
