@@ -2,12 +2,20 @@ import AxeBuilder from '@axe-core/playwright';
 
 import { expect, test } from './apoio/fixtures';
 
-for (const caminho of ['/', '/missoes/nova', '/missoes/00000000-0000-4000-8000-000000000000']) {
+for (const caminho of [
+  '/',
+  '/projetos',
+  '/clientes',
+  '/missoes/nova',
+  '/missoes/00000000-0000-4000-8000-000000000000',
+]) {
   test(`sem sessão, ${caminho} leva à tela de entrada`, async ({ page }) => {
     await page.goto(caminho);
     await expect(page).toHaveURL(/\/entrar$/);
-    await expect(page.getByRole('heading', { name: /Identifique-se/ })).toBeVisible();
-    await expect(page.getByText('[ SISTEMA ] · NOVO AVENTUREIRO', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: /Painel de Trabalho\s*e Gestão/ }),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Entrar' })).toBeVisible();
   });
 }
 

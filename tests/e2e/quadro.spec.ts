@@ -24,20 +24,24 @@ async function caixaDe(alvo: Locator): Promise<{ x: number; y: number; width: nu
  * a soltura é o ponto da coluna de destino mais próximo da altura do cartão
  * (colunas lado a lado no computador, empilhadas no celular).
  *
- * A partida é o emblema, não o centro do cartão: a biblioteca não arrasta a
- * partir de um link, e no celular um toque a até 10 px do título vai para o
- * link dele (medido na issue #47). O emblema fica longe do título em qualquer
- * tamanho de nome.
+ * A partida é a lista de stacks, não o centro do cartão: a biblioteca não
+ * arrasta a partir de um link, e no celular um toque a até 10 px do título vai
+ * para o link dele (medido na issue #47). A lista fica no pé do cartão, longe
+ * do título em qualquer tamanho de nome.
+ *
+ * As 7 colunas rolam na horizontal: a soltura fica dentro da parte visível da
+ * coluna de destino (no celular, só a borda dela aparece).
  */
 async function pontosDoArrasto(pagina: Page, origem: Locator, destino: Locator): Promise<[Ponto, Ponto]> {
   await origem.evaluate((elemento) => elemento.scrollIntoView({ block: 'center' }));
-  const caixaOrigem = await caixaDe(origem.getByRole('img', { name: /^Rank do Projeto/ }));
+  const caixaOrigem = await caixaDe(origem.getByRole('list', { name: 'Stacks' }));
   const caixaDestino = await caixaDe(destino);
   const altura = pagina.viewportSize()?.height ?? 720;
+  const largura = pagina.viewportSize()?.width ?? 1280;
   const de = { x: caixaOrigem.x + caixaOrigem.width / 2, y: caixaOrigem.y + caixaOrigem.height / 2 };
   const margem = 24;
   const para = {
-    x: caixaDestino.x + caixaDestino.width / 2,
+    x: Math.max(caixaDestino.x + margem, Math.min(caixaDestino.x + caixaDestino.width / 2, largura - margem)),
     y: Math.min(
       Math.max(de.y, caixaDestino.y + margem, margem),
       caixaDestino.y + caixaDestino.height - margem,
@@ -95,22 +99,18 @@ test.describe('Quadro de Projetos', () => {
     await cadastrarMissao(page, { nome, stacks: 'Go,' });
     const urlMissao = page.url();
 
-    await page.goto('/');
-    await arrastarComMouse(page, cartao(page, 'Backlog', nome), coluna(page, 'Em desenvolvimento'));
-    await expect(cartao(page, 'Em desenvolvimento', nome)).toBeVisible();
-    await expect(
-      page.getByRole('status').filter({ hasText: `${nome} movido para Em desenvolvimento` }),
-    ).toBeAttached();
-    await expect(page, 'soltar o cartão não abre o detalhe').toHaveURL(/\/$/);
+    await page.goto('/projetos');
+    await arrastarComMouse(page, cartao(page, 'Ideia', nome), coluna(page, 'Desenho'));
+    await expect(cartao(page, 'Desenho', nome)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `${nome} movido para Desenho` })).toBeAttached();
+    await expect(page, 'soltar o cartão não abre o detalhe').toHaveURL(/\/projetos$/);
 
     await page.reload();
-    await expect(cartao(page, 'Em desenvolvimento', nome), 'gravado no banco').toBeVisible();
+    await expect(cartao(page, 'Desenho', nome), 'gravado no banco').toBeVisible();
     await page.goto(urlMissao);
-    await expect(page.getByText(/Rank \w · Desenvolvimento/)).toBeVisible();
-    const inicio = page
-      .locator('dt', { hasText: 'Início em desenvolvimento' })
-      .locator('xpath=following-sibling::dd');
-    await expect(inicio, 'data de início gravada (RN-02)').toHaveText(/\d{2}\/\d{2}\/\d{4}/);
+    await expect(page.getByRole('combobox', { name: 'Fase' })).toHaveValue('desenho');
+    const mudouEm = page.locator('dt', { hasText: 'Fase mudou em' }).locator('xpath=following-sibling::dd');
+    await expect(mudouEm, 'data da fase gravada (RN-20)').toHaveText(/\d{2}\/\d{2}\/\d{4}/);
     await excluirMissaoAberta(page);
   });
 
@@ -118,8 +118,8 @@ test.describe('Quadro de Projetos', () => {
     const nome = nomeUnico('Projeto clicado');
     await cadastrarMissao(page, { nome, stacks: 'Go,' });
 
-    await page.goto('/');
-    await cartao(page, 'Backlog', nome).getByRole('link').click();
+    await page.goto('/projetos');
+    await cartao(page, 'Ideia', nome).getByRole('link').click();
     await expect(page.getByRole('heading', { level: 2, name: nome })).toBeVisible();
     await excluirMissaoAberta(page);
   });
@@ -129,37 +129,37 @@ test.describe('Quadro de Projetos', () => {
     await cadastrarMissao(page, { nome, stacks: 'Go,' });
     const urlMissao = page.url();
 
-    await page.goto('/');
-    const botao = cartao(page, 'Backlog', nome).getByRole('button', { name: `Mover ${nome}` });
+    await page.goto('/projetos');
+    const botao = cartao(page, 'Ideia', nome).getByRole('button', { name: `Mover ${nome}` });
     await botao.focus();
     await page.keyboard.press('Enter');
     await expect(botao).toHaveAttribute('aria-expanded', 'true');
     const opcoes = page.getByRole('button', { name: /^Para / });
-    await expect(opcoes, 'só as outras colunas').toHaveText(['Para Em desenvolvimento', 'Para Concluídas']);
+    await expect(opcoes, 'só as outras colunas').toHaveText([
+      'Para Desenho',
+      'Para Desenvolvimento',
+      'Para Pronto',
+      'Para Em produção',
+      'Para Pausado',
+      'Para Encerrado',
+    ]);
 
     await page.keyboard.press('Escape');
     await expect(botao).toHaveAttribute('aria-expanded', 'false');
     await expect(botao, 'Esc devolve o foco ao botão').toBeFocused();
 
     await page.keyboard.press('Enter');
-    await page.getByRole('button', { name: 'Para Concluídas' }).focus();
+    await page.getByRole('button', { name: 'Para Pronto' }).focus();
     await page.keyboard.press('Enter');
-    await expect(cartao(page, 'Concluídas', nome)).toBeVisible();
+    await expect(cartao(page, 'Pronto', nome)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `${nome} movido para Pronto` })).toBeAttached();
     await expect(
-      page.getByRole('status').filter({ hasText: `${nome} movido para Concluídas` }),
-    ).toBeAttached();
-    // Concluir abre a Janela do Sistema (M5); Enter fecha.
-    const janela = page.getByRole('dialog', { name: nome });
-    await expect(janela.getByRole('button', { name: 'Entendi' })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(janela).toBeHidden();
-    await expect(
-      cartao(page, 'Concluídas', nome).getByRole('button', { name: `Mover ${nome}` }),
-      'ao fechar a janela, o foco volta ao botão do cartão, na coluna nova',
+      cartao(page, 'Pronto', nome).getByRole('button', { name: `Mover ${nome}` }),
+      'o foco segue o cartão até a coluna nova',
     ).toBeFocused();
 
     await page.goto(urlMissao);
-    await expect(page.getByText(/Rank \w · Concluído/)).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Fase' })).toHaveValue('pronto');
     await excluirMissaoAberta(page);
   });
 
@@ -171,20 +171,20 @@ test.describe('Quadro de Projetos', () => {
       await cadastrarMissao(page, { nome, stacks: 'Go,' });
       const urlMissao = page.url();
 
-      await page.goto('/');
+      await page.goto('/projetos');
       await page.route('**/*', (rota) =>
         rota.request().method() === 'POST' && rota.request().headers()['next-action']
           ? rota.abort('failed')
           : rota.fallback(),
       );
-      await cartao(page, 'Backlog', nome)
+      await cartao(page, 'Ideia', nome)
         .getByRole('button', { name: `Mover ${nome}` })
         .click();
-      await page.getByRole('button', { name: 'Para Em desenvolvimento' }).click();
+      await page.getByRole('button', { name: 'Para Desenho' }).click();
 
       await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível mover' })).toBeVisible();
-      await expect(cartao(page, 'Backlog', nome)).toBeVisible();
-      await expect(cartao(page, 'Em desenvolvimento', nome)).toHaveCount(0);
+      await expect(cartao(page, 'Ideia', nome)).toBeVisible();
+      await expect(cartao(page, 'Desenho', nome)).toHaveCount(0);
 
       await page.unroute('**/*');
       await page.goto(urlMissao);
@@ -192,7 +192,7 @@ test.describe('Quadro de Projetos', () => {
     });
   });
 
-  test('filtra por texto, stack e Rank, e o filtro fica na URL (RF-21)', async ({ page }) => {
+  test('filtra por texto, stack e prioridade, e o filtro fica na URL (RF-21, RF-31)', async ({ page }) => {
     const sufixo = Date.now().toString(36);
     const gestor = `Gestor filtrável ${sufixo}`;
     const agenda = `Agenda filtrável ${sufixo}`;
@@ -201,11 +201,11 @@ test.describe('Quadro de Projetos', () => {
     await cadastrarMissao(page, { nome: agenda, stacks: `Elixir ${sufixo},` });
     const urlAgenda = page.url();
 
-    await page.goto('/');
+    await page.goto('/projetos');
     const busca = page.getByRole('searchbox', { name: 'Buscar' });
     await busca.fill(`GESTÕR FILTRÁVEL ${sufixo}`);
-    await expect(cartao(page, 'Backlog', gestor), 'sem diferenciar maiúsculas nem acentos').toBeVisible();
-    await expect(cartao(page, 'Backlog', agenda)).toHaveCount(0);
+    await expect(cartao(page, 'Ideia', gestor), 'sem diferenciar maiúsculas nem acentos').toBeVisible();
+    await expect(cartao(page, 'Ideia', agenda)).toHaveCount(0);
     await expect(page.getByRole('status').filter({ hasText: /Mostrando 1 de \d+ projetos/ })).toBeAttached();
     await expect(page).toHaveURL(/busca=/);
 
@@ -213,35 +213,24 @@ test.describe('Quadro de Projetos', () => {
     await expect(page.getByRole('searchbox', { name: 'Buscar' }), 'o filtro volta da URL').toHaveValue(
       `GESTÕR FILTRÁVEL ${sufixo}`,
     );
-    await expect(cartao(page, 'Backlog', agenda)).toHaveCount(0);
+    await expect(cartao(page, 'Ideia', agenda)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Limpar filtros' }).click();
     await expect(page.getByRole('searchbox', { name: 'Buscar' })).toHaveValue('');
-    await page.getByRole('combobox', { name: 'Stack' }).selectOption(`Elixir ${sufixo}`);
-    await expect(cartao(page, 'Backlog', agenda)).toBeVisible();
-    await expect(cartao(page, 'Backlog', gestor)).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Stack ou ferramenta' }).selectOption(`Elixir ${sufixo}`);
+    await expect(cartao(page, 'Ideia', agenda)).toBeVisible();
+    await expect(cartao(page, 'Ideia', gestor)).toHaveCount(0);
 
-    await page.getByRole('combobox', { name: 'Rank' }).selectOption('S');
+    await page.getByRole('combobox', { name: 'Prioridade' }).selectOption('alta');
+    await expect(page).toHaveURL(/prioridade=alta/);
     await expect(page.getByText('Nenhum projeto com esses filtros.')).toBeVisible();
     await page.getByRole('button', { name: 'Limpar filtros' }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/projetos$/);
 
     await page.goto(urlGestor);
     await excluirMissaoAberta(page);
     await page.goto(urlAgenda);
     await excluirMissaoAberta(page);
-  });
-
-  test('Rank com tipo Geral explica por que nada aparece (RN-15)', async ({ page }) => {
-    const dica = 'Projetos Gerais não têm Rank. Tire o filtro de Rank para vê-los.';
-    await page.goto('/?tipo=geral&rank=S');
-
-    await expect(page.getByText(dica), 'uma visível e uma anunciada').toHaveCount(2);
-    await expect(page.getByRole('status').filter({ hasText: dica })).toBeAttached();
-    await expect(page.getByText('Nenhum projeto com esses filtros.')).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Limpar filtros' }).click();
-    await expect(page.getByText(dica)).toHaveCount(0);
   });
 
   test('filtra por tipo e por tag, e o filtro fica na URL (RF-25)', async ({ page }) => {
@@ -255,30 +244,30 @@ test.describe('Quadro de Projetos', () => {
     await page.getByRole('textbox', { name: 'Descrição' }).fill(`Descrição de ${geral}.`);
     await page.getByRole('combobox', { name: /Tags/ }).fill(tag);
     await page.getByRole('combobox', { name: /Tags/ }).press('Enter');
-    await page.getByRole('button', { name: 'Registrar projeto' }).click();
+    await page.getByRole('button', { name: 'Criar projeto' }).click();
     await page.waitForURL(/\/missoes\/[0-9a-f-]{36}$/);
     const urlGeral = page.url();
     await cadastrarMissao(page, { nome: dev, stacks: 'Next.js,' });
     const urlDev = page.url();
 
-    await page.goto('/');
+    await page.goto('/projetos');
     const campoTipo = page.getByRole('combobox', { name: 'Tipo', exact: true });
     const campoTag = page.getByRole('combobox', { name: 'Tag', exact: true });
     await campoTag.selectOption(tag);
-    await expect(cartao(page, 'Backlog', geral)).toBeVisible();
-    await expect(cartao(page, 'Backlog', dev)).toHaveCount(0);
+    await expect(cartao(page, 'Ideia', geral)).toBeVisible();
+    await expect(cartao(page, 'Ideia', dev)).toHaveCount(0);
     await expect(page).toHaveURL(/tag=/);
 
     await page.reload();
     await expect(campoTag, 'o filtro de tag volta da URL').toHaveValue(tag);
-    await expect(cartao(page, 'Backlog', geral)).toBeVisible();
-    await expect(cartao(page, 'Backlog', dev)).toHaveCount(0);
+    await expect(cartao(page, 'Ideia', geral)).toBeVisible();
+    await expect(cartao(page, 'Ideia', dev)).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Limpar filtros' }).click();
     await campoTipo.selectOption('geral');
     await expect(page).toHaveURL(/tipo=geral/);
-    await expect(cartao(page, 'Backlog', geral)).toBeVisible();
-    await expect(cartao(page, 'Backlog', dev), 'o tipo Geral esconde os Projetos DEV').toHaveCount(0);
+    await expect(cartao(page, 'Ideia', geral)).toBeVisible();
+    await expect(cartao(page, 'Ideia', dev), 'o tipo Geral esconde os projetos de Software').toHaveCount(0);
 
     await campoTag.selectOption(tag);
     const niveis = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -290,10 +279,10 @@ test.describe('Quadro de Projetos', () => {
     ).toEqual([]);
 
     await page.getByRole('button', { name: 'Limpar filtros' }).click();
-    await expect(page, '"Limpar filtros" zera tudo').toHaveURL(/\/$/);
+    await expect(page, '"Limpar filtros" zera tudo').toHaveURL(/\/projetos$/);
     await expect(campoTipo).toHaveValue('');
     await expect(campoTag).toHaveValue('');
-    await expect(cartao(page, 'Backlog', dev)).toBeVisible();
+    await expect(cartao(page, 'Ideia', dev)).toBeVisible();
 
     await page.goto(urlGeral);
     await excluirMissaoAberta(page);
@@ -301,12 +290,12 @@ test.describe('Quadro de Projetos', () => {
     await excluirMissaoAberta(page);
   });
 
-  test('a vista Lista resume todos os Projetos numa tabela (RF-22)', async ({ page }) => {
+  test('a vista Lista resume todos os projetos numa tabela (RF-22)', async ({ page }) => {
     const nome = nomeUnico('Projeto na lista');
     await cadastrarMissao(page, { nome, stacks: 'Go,Rust,' });
     const urlMissao = page.url();
 
-    await page.goto('/');
+    await page.goto('/projetos');
     await page.getByRole('button', { name: 'Lista', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Lista', exact: true })).toHaveAttribute(
       'aria-pressed',
@@ -315,7 +304,7 @@ test.describe('Quadro de Projetos', () => {
     await expect(page).toHaveURL(/vista=lista/);
     const tabela = page.getByRole('table', { name: /Projetos/ });
     const linha = tabela.getByRole('row').filter({ hasText: nome });
-    await expect(linha).toContainText('Backlog');
+    await expect(linha).toContainText('Ideia');
     await expect(linha).toContainText('Go, Rust');
     await expect(linha.getByRole('link', { name: nome })).toHaveAttribute(
       'href',
@@ -338,13 +327,13 @@ test.describe('Quadro de Projetos', () => {
       (await new AxeBuilder({ page }).withTags(niveis).analyze()).violations.map((v) => `${v.id}: ${v.help}`);
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    await cartao(page, 'Backlog', nome)
+    await page.goto('/projetos');
+    await cartao(page, 'Ideia', nome)
       .getByRole('button', { name: `Mover ${nome}` })
       .click();
     expect(await violacoes(), 'Quadro com o menu aberto').toEqual([]);
 
-    await page.goto('/?vista=lista');
+    await page.goto('/projetos?vista=lista');
     await expect(page.getByRole('table', { name: /Projetos/ })).toBeVisible();
     expect(await violacoes(), 'Lista').toEqual([]);
 
@@ -361,13 +350,11 @@ test.describe('no celular', () => {
     await cadastrarMissao(page, { nome, stacks: 'Go,' });
     const urlMissao = page.url();
 
-    await page.goto('/');
-    const destino = coluna(page, 'Em desenvolvimento');
-    await arrastarPorToque(page, cartao(page, 'Backlog', nome), destino);
-    await expect(cartao(page, 'Em desenvolvimento', nome)).toBeVisible();
-    await expect(
-      page.getByRole('status').filter({ hasText: `${nome} movido para Em desenvolvimento` }),
-    ).toBeAttached();
+    await page.goto('/projetos');
+    const destino = coluna(page, 'Desenho');
+    await arrastarPorToque(page, cartao(page, 'Ideia', nome), destino);
+    await expect(cartao(page, 'Desenho', nome)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `${nome} movido para Desenho` })).toBeAttached();
 
     await page.goto(urlMissao);
     await excluirMissaoAberta(page);
@@ -382,10 +369,10 @@ test.describe('no celular', () => {
       stacks: 'Go,',
     });
     const urlMissao = page.url();
-    await page.goto('/');
+    await page.goto('/projetos');
     await expect(page.getByRole('searchbox', { name: 'Buscar' })).toBeVisible();
     expect(await semRolagemHorizontal(), 'Quadro com filtros').toBe(true);
-    await page.goto('/?vista=lista');
+    await page.goto('/projetos?vista=lista');
     await expect(page.getByRole('table', { name: /Projetos/ })).toBeVisible();
     expect(await semRolagemHorizontal(), 'Lista').toBe(true);
 

@@ -40,29 +40,34 @@ export function nomeUnico(prefixo: string): string {
   return `${prefixo} ${Date.now().toString(36)}`;
 }
 
-/** Coluna do Quadro pelo título (Backlog, Em desenvolvimento, Concluídas). */
+/** Coluna do Quadro (`/projetos`) pelo nome da fase (Ideia, Desenho, Desenvolvimento...). */
 export function coluna(pagina: Page, titulo: string): Locator {
   return pagina.locator('section', { has: pagina.getByRole('heading', { level: 2, name: titulo }) });
 }
 
-/** Opção de estilo arquitetural pelo rótulo; o nome acessível termina nos pontos ("Monolito +5"). */
+/** Opção de estilo arquitetural pelo rótulo exato. */
 export function opcaoDeEstilo(pagina: Page, rotulo: string): Locator {
-  const rotuloEscapado = rotulo.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  return pagina.getByRole('radio', { name: new RegExp(`^${rotuloEscapado} \\+\\d+$`) });
+  return pagina.getByRole('radio', { name: rotulo, exact: true });
 }
 
-/** Preenche e envia o formulário de nova Missão. */
+/** Preenche e envia o formulário de novo projeto do tipo Software. */
 export async function cadastrarMissao(
   pagina: Page,
-  { nome, stacks, estilo = 'Monolito' }: { nome: string; stacks: string; estilo?: string },
+  {
+    nome,
+    stacks,
+    estilo = 'Monolito',
+    fase,
+  }: { nome: string; stacks: string; estilo?: string; fase?: string },
 ): Promise<void> {
   await pagina.goto('/missoes/nova');
+  if (fase) await pagina.getByRole('combobox', { name: 'Fase inicial' }).selectOption({ label: fase });
   await pagina.getByRole('textbox', { name: 'Nome' }).fill(nome);
   await pagina.getByRole('textbox', { name: 'Descrição' }).fill(`Descrição de ${nome}.`);
   await pagina.getByRole('combobox', { name: 'Stacks' }).fill(stacks);
   await opcaoDeEstilo(pagina, estilo).check();
   await pagina.getByRole('textbox', { name: 'Estrutura e arquitetura' }).fill(`Arquitetura de ${nome}.`);
-  await pagina.getByRole('button', { name: 'Registrar projeto' }).click();
+  await pagina.getByRole('button', { name: 'Criar projeto' }).click();
   await pagina.waitForURL(/\/missoes\/[0-9a-f-]{36}$/);
 }
 
@@ -70,5 +75,5 @@ export async function cadastrarMissao(
 export async function excluirMissaoAberta(pagina: Page): Promise<void> {
   await pagina.getByRole('button', { name: 'Excluir', exact: true }).click();
   await pagina.getByRole('dialog').getByRole('button', { name: 'Excluir projeto' }).click();
-  await pagina.waitForURL('/');
+  await pagina.waitForURL('/projetos');
 }

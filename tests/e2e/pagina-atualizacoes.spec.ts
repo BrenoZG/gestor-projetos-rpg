@@ -4,22 +4,22 @@ import type { Page } from '@playwright/test';
 import { cadastrarMissao, excluirMissaoAberta, expect, nomeUnico, test } from './apoio/fixtures';
 import { semearAtualizacoes } from './apoio/semear';
 
-const lista = (pagina: Page) => pagina.getByRole('list', { name: 'Atualizações encontradas' });
+const lista = (pagina: Page) => pagina.getByRole('list', { name: 'Tarefas encontradas' });
 const titulos = (pagina: Page) => lista(pagina).getByRole('heading', { level: 4 });
 
 /** Registra uma Atualização pela ficha do Projeto aberta. */
 async function registrar(pagina: Page, titulo: string) {
-  const formulario = pagina.getByRole('form', { name: 'Nova atualização' });
+  const formulario = pagina.getByRole('form', { name: 'Nova tarefa' });
   await formulario.getByRole('textbox', { name: 'Título' }).fill(titulo);
   await formulario.getByRole('textbox', { name: 'Descrição' }).fill(`Detalhes de ${titulo}.`);
-  await formulario.getByRole('button', { name: 'Registrar atualização' }).click();
+  await formulario.getByRole('button', { name: 'Adicionar tarefa' }).click();
   await expect(pagina.getByRole('heading', { level: 4, name: titulo })).toBeVisible();
 }
 
 const idDaUrl = (url: string) => new URL(url).pathname.split('/').pop()!;
 
-test.describe('Página geral de Atualizações (RF-10)', () => {
-  test('reúne as Atualizações de todos os Projetos e filtra por Projeto e por status', async ({ page }) => {
+test.describe('Página Tarefas (RF-10)', () => {
+  test('reúne as tarefas de todos os projetos e filtra por projeto e por status', async ({ page }) => {
     const gestor = nomeUnico('Gestor geral');
     const agenda = nomeUnico('Agenda geral');
     await cadastrarMissao(page, { nome: gestor, stacks: 'Go,' });
@@ -30,22 +30,19 @@ test.describe('Página geral de Atualizações (RF-10)', () => {
     await registrar(page, 'Ajuste da Agenda');
 
     await page.goto('/');
-    await page
-      .getByRole('navigation', { name: 'Principal' })
-      .getByRole('link', { name: 'Atualizações' })
-      .click();
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Tarefas' }).click();
     await expect(page).toHaveURL(/\/atualizacoes$/);
     await expect(
-      page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Atualizações' }),
+      page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Tarefas' }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(titulos(page)).toHaveText(['Ajuste da Agenda', 'Ajuste do Gestor']);
-    await expect(page.getByRole('form', { name: 'Nova atualização' }), 'aqui não se cadastra').toHaveCount(0);
+    await expect(page.getByRole('form', { name: 'Nova tarefa' }), 'aqui não se cadastra').toHaveCount(0);
     await expect(
       lista(page).getByRole('link', { name: agenda }),
       'cada item leva ao Projeto dele',
     ).toHaveAttribute('href', new URL(urlAgenda).pathname);
 
-    const filtros = page.getByRole('search', { name: 'Filtrar atualizações' });
+    const filtros = page.getByRole('search', { name: 'Filtrar tarefas' });
     await filtros.getByRole('combobox', { name: 'Projeto' }).selectOption({ label: gestor });
     await filtros.getByRole('button', { name: 'Filtrar' }).click();
     await expect(page).toHaveURL(new RegExp(`missao=${idDaUrl(urlGestor)}`));
@@ -57,7 +54,7 @@ test.describe('Página geral de Atualizações (RF-10)', () => {
 
     await filtros.getByRole('combobox', { name: 'Status' }).selectOption('concluido');
     await filtros.getByRole('button', { name: 'Filtrar' }).click();
-    await expect(page.getByText('Nenhuma atualização com esses filtros.')).toBeVisible();
+    await expect(page.getByText('Nenhuma tarefa com esses filtros.')).toBeVisible();
     await page.getByRole('link', { name: 'Limpar filtros' }).click();
     await expect(titulos(page)).toHaveText(['Ajuste da Agenda', 'Ajuste do Gestor']);
 
@@ -67,7 +64,7 @@ test.describe('Página geral de Atualizações (RF-10)', () => {
     await excluirMissaoAberta(page);
   });
 
-  test('muda o status na página geral e a ficha do Projeto reflete', async ({ page }) => {
+  test('muda o status na página geral e o detalhe do projeto reflete', async ({ page }) => {
     await cadastrarMissao(page, { nome: nomeUnico('Projeto do status geral'), stacks: 'Go,' });
     const urlMissao = page.url();
     await registrar(page, 'Status pela página geral');
