@@ -45,7 +45,7 @@ describe('responderExport', () => {
     expect(resposta.status).toBe(200);
     expect(resposta.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
     expect(resposta.headers.get('Content-Disposition')).toBe(
-      'attachment; filename="gestor-projetos-2026-10-31.json"',
+      'attachment; filename="painel-trabalho-gestao-2026-10-31.json"',
     );
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
     expect(await resposta.json()).toEqual({

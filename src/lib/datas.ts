@@ -19,3 +19,15 @@ const FORMATO_DATA_HORA = new Intl.DateTimeFormat('pt-BR', {
 export function formatarDataHora(iso: string | null): string {
   return iso === null ? '—' : FORMATO_DATA_HORA.format(new Date(iso));
 }
+
+/**
+ * Data de calendário (sem hora) para exibir.
+ *
+ * @param data - Data `AAAA-MM-DD`, ou `null`.
+ * @returns Ex.: "30/11/2026"; "—" quando não há data.
+ */
+export function formatarData(data: string | null): string {
+  if (data === null) return '—';
+  const [ano, mes, dia] = data.split('-');
+  return `${dia}/${mes}/${ano}`;
+}

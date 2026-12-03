@@ -141,16 +141,23 @@ export type LinkReferencia = { url: string; titulo: string | null };
 export type DadosMissao = {
   nome: string;
   descricao: string;
-  /** Status inicial no cadastro; `null` na edição, que não muda o status (Quadro e ficha mudam). */
-  status: StatusMissao | null;
-  /** Stacks (Desenvolvimento) ou ferramentas (Geral). */
+  /** Fase inicial no cadastro; `null` na edição, que não muda a fase (Quadro e detalhe mudam). */
+  fase: FaseProjeto | null;
+  prioridade: Prioridade;
+  /** Data `AAAA-MM-DD`, ou `null` sem prazo. */
+  prazo: string | null;
+  clienteId: string | null;
+  /** Stacks (Software) ou ferramentas (outros tipos). */
   stacks: string[];
   tags: string[];
   links: LinkReferencia[];
 } & (
   | { tipo: 'dev'; arquitetura: string; estilo: EstiloArquitetural; capacidades: Capacidade[] }
-  | { tipo: 'geral' }
+  | { tipo: TipoSemTecnica }
 );
+
+/** Tipos sem a parte técnica (RN-15, D4). */
+export type TipoSemTecnica = Exclude<TipoProjeto, 'dev'>;
 
 /**
  * Confere se um texto é um dos tipos de projeto (valor vindo de formulário ou do banco).

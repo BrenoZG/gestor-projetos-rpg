@@ -6,12 +6,9 @@ import { redirect } from 'next/navigation';
 import type { EstadoFormularioMissao, ResultadoMovimento } from '@/acoes/missoes-estado';
 import { mensagemDoErroDoBanco, validarFormularioMissao } from '@/acoes/missoes-validacao';
 import { clienteComSessao, ehIdValido } from '@/acoes/checagens';
-import { prepararConclusaoDaMissao } from '@/acoes/conclusao';
-import { sincronizarNivelMaximo } from '@/acoes/nivel';
-import { apagarMissao, ErroDeMissao, mudarStatusDaMissao, salvarMissao } from '@/dados/missoes';
-import { ROTA_INICIAL } from '@/dominio/acesso/rotas';
-import { recompensaDaConclusao, type Recompensa } from '@/dominio/gamificacao/recompensa';
-import { ehStatusMissao } from '@/dominio/missoes/campos';
+import { apagarMissao, ErroDeMissao, fixarEmHoje, mudarFaseDaMissao, salvarMissao } from '@/dados/missoes';
+import { ROTA_INICIAL, ROTA_PROJETOS } from '@/dominio/acesso/rotas';
+import { ehFaseProjeto } from '@/dominio/missoes/campos';
 import { registrarEvento } from '@/lib/log';
 
 /**
@@ -33,7 +30,10 @@ function lerFormulario(formulario: FormData): Record<string, unknown> {
     arquitetura: formulario.get('arquitetura'),
     estilo: formulario.get('estilo'),
     capacidades: formulario.getAll('capacidades'),
-    status: formulario.get('status'),
+    fase: formulario.get('fase'),
+    prioridade: formulario.get('prioridade'),
+    prazo: formulario.get('prazo'),
+    clienteId: formulario.get('clienteId'),
     stacks: formulario.getAll('stacks'),
     tags: formulario.getAll('tags'),
     link_url: formulario.getAll('link_url'),
@@ -58,8 +58,6 @@ async function gravar(id: string | null, formulario: FormData): Promise<EstadoFo
     return campo ? { erros: { [campo]: mensagem }, mensagem: null } : { erros: {}, mensagem };
   }
 
-  // Só a criação dá XP (RN-06); a edição não muda o nível.
-  if (id === null) await sincronizarNivelMaximo(supabase);
   revalidatePath(ROTA_INICIAL, 'layout');
   redirect(`/missoes/${resultado.id}`);
 }
@@ -119,7 +117,7 @@ export async function excluirMissao(id: string): Promise<never> {
     }
   }
   revalidatePath(ROTA_INICIAL, 'layout');
-  redirect(ROTA_INICIAL);
+  redirect(ROTA_PROJETOS);
 }
 
 const MOVIMENTO_INVALIDO: ResultadoMovimento = { ok: false, mensagem: 'Este projeto não existe mais.' };
@@ -129,42 +127,65 @@ const MOVIMENTO_FALHOU: ResultadoMovimento = {
 };
 
 /**
- * Move uma Missão para outra coluna do Quadro (RF-20), sem abrir a edição.
- * Mover para a coluna em que ela já está não muda nada. Ao concluir, o XP é
- * calculado aqui e gravado junto com o status (RN-06, ADR-0003).
+ * Muda a fase do projeto (Quadro e detalhe). Repetir a fase atual não muda
+ * nada; o banco deriva o status e grava a data da fase.
  *
- * @param id - Missão a mover (vem do cliente; validado aqui).
- * @param status - Coluna de destino (vem do cliente; só os 3 status valem).
- * @returns `ok` (com a recompensa, se concluiu agora), ou a mensagem para a
- *   tela; sem sessão, redireciona para a entrada.
+ * @param id - Projeto (vem do cliente; validado aqui).
+ * @param fase - Nova fase (só as 7 valem).
+ * @returns `ok`, ou a mensagem para a tela.
  */
-export async function moverMissao(id: string, status: string): Promise<ResultadoMovimento> {
+export async function moverMissao(id: string, fase: string): Promise<ResultadoMovimento> {
   const supabase = await clienteComSessao();
-  if (!ehIdValido(id) || typeof status !== 'string' || !ehStatusMissao(status)) return MOVIMENTO_INVALIDO;
-
-  let recompensa: Recompensa | undefined;
+  if (!ehIdValido(id) || typeof fase !== 'string' || !ehFaseProjeto(fase)) return MOVIMENTO_INVALIDO;
   try {
-    const preparo = status === 'concluido' ? await prepararConclusaoDaMissao(supabase, id) : null;
-    if (status === 'concluido' && !preparo) return MOVIMENTO_INVALIDO;
-    const { situacao, xpGanho } = await mudarStatusDaMissao(
-      supabase,
-      id,
-      status,
-      preparo?.recompensa ?? null,
-    );
+    const situacao = await mudarFaseDaMissao(supabase, id, fase);
     if (situacao === 'inexistente') return MOVIMENTO_INVALIDO;
-    if (situacao === 'movida' && preparo) {
-      recompensa = recompensaDaConclusao(preparo.avaliacao, xpGanho, preparo.trilha);
-    }
   } catch (erro) {
     if (!(erro instanceof ErroDeMissao)) throw erro;
-    registrarEvento('erro', 'supabase_falhou', {
-      operacao: erro.operacao,
-      codigo: erro.codigo ?? 'desconhecido',
-    });
+    registrarFalhaDoMovimento(erro);
     return MOVIMENTO_FALHOU;
   }
-  if (recompensa?.tipo === 'xp') await sincronizarNivelMaximo(supabase);
   revalidatePath(ROTA_INICIAL, 'layout');
-  return recompensa ? { ok: true, recompensa } : { ok: true };
+  return { ok: true };
+}
+
+const LIMITE_DE_FIXADOS: ResultadoMovimento = {
+  ok: false,
+  mensagem: 'Hoje já tem 5 itens fixados. Solte um para fixar este.',
+};
+const ITEM_INEXISTENTE: ResultadoMovimento = { ok: false, mensagem: 'Este item não existe mais.' };
+
+/**
+ * Fixa ou solta um projeto ou tarefa na tela Hoje (RF-22).
+ *
+ * @param tipo - `projeto` ou `tarefa` (vem do cliente; validado aqui).
+ * @param id - Item.
+ * @param fixar - `true` para fixar, `false` para soltar.
+ * @returns `ok`, a mensagem do limite de 5, ou a de item inexistente.
+ */
+export async function fixarItemEmHoje(tipo: string, id: string, fixar: boolean): Promise<ResultadoMovimento> {
+  const supabase = await clienteComSessao();
+  const tabela = tipo === 'projeto' ? 'projetos' : tipo === 'tarefa' ? 'atualizacoes' : null;
+  if (tabela === null || !ehIdValido(id) || typeof fixar !== 'boolean') return ITEM_INEXISTENTE;
+  try {
+    const situacao = await fixarEmHoje(supabase, tabela, id, fixar);
+    if (situacao === 'inexistente') return ITEM_INEXISTENTE;
+  } catch (erro) {
+    if (!(erro instanceof ErroDeMissao)) throw erro;
+    if (erro.codigo === CODIGO_LIMITE_FIXADOS) return LIMITE_DE_FIXADOS;
+    registrarFalhaDoMovimento(erro);
+    return MOVIMENTO_FALHOU;
+  }
+  revalidatePath(ROTA_INICIAL, 'layout');
+  return { ok: true };
+}
+
+/** SQLSTATE do trigger conferir_limite_fixados (migration painel_v2_gestao). */
+const CODIGO_LIMITE_FIXADOS = 'GF001';
+
+function registrarFalhaDoMovimento(erro: ErroDeMissao): void {
+  registrarEvento('erro', 'supabase_falhou', {
+    operacao: erro.operacao,
+    codigo: erro.codigo ?? 'desconhecido',
+  });
 }

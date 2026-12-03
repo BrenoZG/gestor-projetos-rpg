@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 import { editarAtualizacao, excluirAtualizacao } from '@/acoes/atualizacoes';
+import { BotaoFixar } from '@/componentes/hoje/botao-fixar';
 import { ConfirmarExclusao } from '@/componentes/missoes/confirmar-exclusao';
+import { EtiquetaPrazo, EtiquetaPrioridade } from '@/componentes/missoes/etiquetas-de-gestao';
 import type { Atualizacao } from '@/dados/atualizacoes';
 import type { ResumoMissao } from '@/dados/missoes';
 import type { StatusMissao } from '@/dominio/missoes/campos';
@@ -14,11 +16,12 @@ import { FormularioAtualizacao } from './formulario-atualizacao';
 import { SeletorStatus } from './seletor-status';
 
 /**
- * Uma Atualização no histórico: título, datas, descrição como digitada, os três
- * botões de status e as ações de editar (no próprio lugar) e excluir.
+ * Uma tarefa: título, prioridade, prazo, datas, descrição como digitada, os
+ * três botões de status, o foco de hoje e as ações de editar (no próprio
+ * lugar) e excluir.
  *
- * @param props - Atualização, Missões para mover (RN-01), se mostra o link
- *   para a Missão (página geral), ação de mudar o status e o que fazer se a
+ * @param props - Tarefa, projetos para mover (RN-01), se mostra o link para o
+ *   projeto (página de Tarefas), ação de mudar o status e o que fazer se a
  *   exclusão falhar.
  */
 export function ItemAtualizacao({
@@ -51,6 +54,10 @@ export function ItemAtualizacao({
             </Link>
           </p>
         )}
+        <p className="flex flex-wrap gap-2 pt-1">
+          <EtiquetaPrioridade prioridade={atualizacao.prioridade} />
+          <EtiquetaPrazo prazo={atualizacao.prazo} />
+        </p>
         <p className="font-mono text-xs text-texto-suave">
           Criada em {formatarDataHora(atualizacao.criadoEm)}
           {atualizacao.concluidoEm && <> · Concluída em {formatarDataHora(atualizacao.concluidoEm)}</>}
@@ -59,11 +66,13 @@ export function ItemAtualizacao({
 
       {editando ? (
         <FormularioAtualizacao
-          rotulo="Editar atualização"
+          rotulo="Editar tarefa"
           acao={editarAtualizacao.bind(null, atualizacao.id)}
           inicial={{
             titulo: atualizacao.titulo,
             descricao: atualizacao.descricao,
+            prioridade: atualizacao.prioridade,
+            prazo: atualizacao.prazo ?? '',
             projetoId: atualizacao.projetoId,
           }}
           missoes={missoes}
@@ -82,7 +91,15 @@ export function ItemAtualizacao({
               status={atualizacao.status}
               aoMudar={aoMudarStatus}
             />
-            <div className="flex gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {atualizacao.status !== 'concluido' && (
+                <BotaoFixar
+                  tipo="tarefa"
+                  id={atualizacao.id}
+                  nome={atualizacao.titulo}
+                  fixado={atualizacao.fixadoHoje}
+                />
+              )}
               <button
                 type="button"
                 aria-label={`Editar ${atualizacao.titulo}`}
@@ -94,9 +111,9 @@ export function ItemAtualizacao({
               <ConfirmarExclusao
                 compacto
                 rotuloGatilho={`Excluir ${atualizacao.titulo}`}
-                pergunta={`Excluir a atualização “${atualizacao.titulo}”?`}
-                detalhe="A atualização sai do histórico do projeto. Esta ação não pode ser desfeita."
-                rotuloConfirmar="Excluir atualização"
+                pergunta={`Excluir a tarefa “${atualizacao.titulo}”?`}
+                detalhe="A tarefa sai do projeto. Esta ação não pode ser desfeita."
+                rotuloConfirmar="Excluir tarefa"
                 acao={async () => {
                   const resultado = await excluirAtualizacao(atualizacao.id);
                   if (!resultado.ok) aoFalhar(resultado.mensagem);

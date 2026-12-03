@@ -6,9 +6,9 @@ import { Suspense } from 'react';
 
 import { ListaAtualizacoes } from '@/componentes/atualizacoes/lista-atualizacoes';
 import { AvisoErro } from '@/componentes/aviso-erro';
+import { CabecalhoPagina, CLASSES_PAGINA } from '@/componentes/cabecalho-pagina';
 import { CarregandoMissao } from '@/componentes/missoes/carregando-missao';
 import { CLASSES_CAMPO, CLASSES_ROTULO } from '@/componentes/missoes/estilos';
-import { JanelaMissao } from '@/componentes/missoes/janela-missao';
 import { CLASSES_ACAO_PRINCIPAL, CLASSES_ACAO_SECUNDARIA } from '@/componentes/tela-sistema';
 import { listarAtualizacoes, type Atualizacao } from '@/dados/atualizacoes';
 import { ErroDeMissao, listarResumoDasMissoes, type ResumoMissao } from '@/dados/missoes';
@@ -22,7 +22,7 @@ import { ROTULOS_STATUS, STATUS_MISSAO } from '@/dominio/missoes/campos';
 import { registrarEvento } from '@/lib/log';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 
-export const metadata: Metadata = { title: 'Atualizações' };
+export const metadata: Metadata = { title: 'Tarefas' };
 
 const CAMINHO = '/atualizacoes';
 
@@ -71,8 +71,8 @@ async function ConteudoAtualizacoes({
   const resultado = await consultar(filtros);
   if (!resultado) {
     return (
-      <AvisoErro titulo="Atualizações indisponíveis.">
-        Não foi possível carregar as atualizações. Recarregue a página em instantes.
+      <AvisoErro titulo="Tarefas indisponíveis.">
+        Não foi possível carregar as tarefas. Recarregue a página em instantes.
       </AvisoErro>
     );
   }
@@ -86,7 +86,7 @@ async function ConteudoAtualizacoes({
       <Form
         action={CAMINHO}
         role="search"
-        aria-label="Filtrar atualizações"
+        aria-label="Filtrar tarefas"
         className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end"
       >
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -117,7 +117,7 @@ async function ConteudoAtualizacoes({
             defaultValue={filtros.missao ?? ''}
             className={`${CLASSES_CAMPO} cursor-pointer`}
           >
-            <option value="">Todas</option>
+            <option value="">Todos</option>
             {missoes.map((missao) => (
               <option key={missao.id} value={missao.id}>
                 {missao.nome}
@@ -132,7 +132,7 @@ async function ConteudoAtualizacoes({
 
       <div className="flex min-h-8 flex-wrap items-center gap-3">
         <p className="font-mono text-xs text-texto-suave">
-          {total} {total === 1 ? 'atualização' : 'atualizações'}
+          {total} {total === 1 ? 'tarefa' : 'tarefas'}
           {total > 0 && ` · Página ${filtros.pagina} de ${paginas}`}
         </p>
         {filtrado && (
@@ -149,14 +149,14 @@ async function ConteudoAtualizacoes({
         <ListaAtualizacoes
           atualizacoes={itens}
           missoes={missoes}
-          rotulo="Atualizações encontradas"
+          rotulo="Tarefas encontradas"
           mostrarMissao
         />
       ) : (
         <p className="rounded-md border border-dashed border-borda-campo px-6 py-8 text-center text-texto">
           {filtrado
-            ? 'Nenhuma atualização com esses filtros.'
-            : 'Nenhuma atualização registrada ainda. Elas são registradas na ficha de cada projeto.'}
+            ? 'Nenhuma tarefa com esses filtros.'
+            : 'Nenhuma tarefa ainda. Abra um projeto e adicione a primeira.'}
         </p>
       )}
 
@@ -194,24 +194,23 @@ async function ConteudoAtualizacoes({
 }
 
 /**
- * Página geral de Atualizações (RF-10): todas as do usuário, com filtros por
- * status e por Missão e 50 por página. Só consulta e muda status; o registro
- * fica na ficha de cada Missão.
+ * Página de Tarefas (RF-10): todas as do usuário, com filtros por status e
+ * por projeto e 50 por página. Aqui se muda status, prioridade, prazo e o
+ * foco de hoje; a criação fica no detalhe de cada projeto.
  *
  * @param props - `searchParams` com `status`, `missao` e `pagina`.
  * @returns A página.
  */
 export default function PaginaAtualizacoes({ searchParams }: PageProps<'/atualizacoes'>) {
   return (
-    <JanelaMissao
-      rotulo="[ SISTEMA ] · ATUALIZAÇÕES"
-      titulo="Atualizações"
-      voltarPara="/"
-      textoVoltar="Quadro de Projetos"
-    >
+    <div className={CLASSES_PAGINA}>
+      <CabecalhoPagina
+        titulo="Tarefas"
+        descricao="O que falta fazer em cada projeto, com prioridade e prazo."
+      />
       <Suspense fallback={<CarregandoMissao />}>
         <ConteudoAtualizacoes searchParams={searchParams} />
       </Suspense>
-    </JanelaMissao>
+    </div>
   );
 }

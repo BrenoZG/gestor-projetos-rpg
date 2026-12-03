@@ -9,7 +9,7 @@ import { EMAIL_TESTE } from './apoio/supabase-local';
 /** Critérios WCAG verificados automaticamente (o axe cobre só uma parte da WCAG). */
 const NIVEIS_WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-const NOME_DO_ARQUIVO = /^gestor-projetos-\d{4}-\d{2}-\d{2}\.json$/;
+const NOME_DO_ARQUIVO = /^painel-trabalho-gestao-\d{4}-\d{2}-\d{2}\.json$/;
 
 const linkExportar = (pagina: Page) => pagina.getByRole('link', { name: 'Baixar JSON' });
 

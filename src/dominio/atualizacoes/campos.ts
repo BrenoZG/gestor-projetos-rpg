@@ -1,3 +1,5 @@
+import type { Prioridade } from '@/dominio/missoes/campos';
+
 /**
  * Campos da Atualização (requisitos.md §3). Os mesmos limites estão nos
  * `CHECK`s da migration `criar_atualizacoes`; os testes de banco cobrem a
@@ -14,4 +16,7 @@ export type DadosAtualizacao = {
   projetoId: string;
   titulo: string;
   descricao: string;
+  prioridade: Prioridade;
+  /** Data `AAAA-MM-DD`, ou `null` sem prazo. */
+  prazo: string | null;
 };

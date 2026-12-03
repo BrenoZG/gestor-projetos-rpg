@@ -35,18 +35,22 @@ describe('montarArquivoExport', () => {
 
 describe('nomeDoArquivoExport', () => {
   it('usa a data de São Paulo', () => {
-    expect(nomeDoArquivoExport(new Date('2026-10-31T15:00:00Z'))).toBe('gestor-projetos-2026-10-31.json');
+    expect(nomeDoArquivoExport(new Date('2026-10-31T15:00:00Z'))).toBe(
+      'painel-trabalho-gestao-2026-10-31.json',
+    );
   });
 
   it('não vira o dia antes da meia-noite de São Paulo, mesmo já sendo outro dia em UTC', () => {
-    expect(nomeDoArquivoExport(new Date('2026-11-01T02:30:00Z'))).toBe('gestor-projetos-2026-10-31.json');
+    expect(nomeDoArquivoExport(new Date('2026-11-01T02:30:00Z'))).toBe(
+      'painel-trabalho-gestao-2026-10-31.json',
+    );
   });
 });
 
 describe('nomeDoArquivoNoCabecalho', () => {
   it('lê o nome do Content-Disposition', () => {
-    expect(nomeDoArquivoNoCabecalho('attachment; filename="gestor-projetos-2026-10-31.json"')).toBe(
-      'gestor-projetos-2026-10-31.json',
+    expect(nomeDoArquivoNoCabecalho('attachment; filename="painel-trabalho-gestao-2026-10-31.json"')).toBe(
+      'painel-trabalho-gestao-2026-10-31.json',
     );
   });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FILTROS_VAZIOS,
-  dicaSemResultado,
   escreverParametros,
   filtrarMissoes,
   haFiltroAtivo,
@@ -19,18 +18,22 @@ const missao = (nome: string, extra: Partial<MissaoFiltravel> = {}): MissaoFiltr
   tipo: 'dev',
   stacks: ['Next.js'],
   tags: [],
-  rank: 'C',
+  prioridade: 'media',
   ...extra,
 });
 
-const GESTOR = missao('Gestor de Projetos', { stacks: ['Next.js', 'Supabase'], rank: 'C' });
-const AGENDA = missao('Agenda', { descricao: 'Calendário com notificações', stacks: ['Python'], rank: 'E' });
-const BOT = missao('Bot do Discord', { stacks: ['Python', 'Redis'], tags: ['IA'], rank: 'B' });
+const GESTOR = missao('Gestor de Projetos', { stacks: ['Next.js', 'Supabase'], prioridade: 'media' });
+const AGENDA = missao('Agenda', {
+  descricao: 'Calendário com notificações',
+  stacks: ['Python'],
+  prioridade: 'baixa',
+});
+const BOT = missao('Bot do Discord', { stacks: ['Python', 'Redis'], tags: ['IA'], prioridade: 'alta' });
 const REVENDA = missao('Revenda de fones', {
   tipo: 'geral',
   stacks: ['Canva'],
   tags: ['Revenda', 'IA'],
-  rank: null,
+  prioridade: 'alta',
 });
 const TODAS = [GESTOR, AGENDA, BOT, REVENDA];
 
@@ -57,12 +60,9 @@ describe('filtrarMissoes', () => {
     expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, stack: 'python' })).toEqual([AGENDA, BOT]);
   });
 
-  it('filtra pelo Rank', () => {
-    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, rank: 'B' })).toEqual([BOT]);
-  });
-
-  it('filtro de Rank não devolve Missões Gerais (elas não têm Rank)', () => {
-    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, rank: 'C' })).toEqual([GESTOR]);
+  it('filtra pela prioridade, de qualquer tipo', () => {
+    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, prioridade: 'alta' })).toEqual([BOT, REVENDA]);
+    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, prioridade: 'baixa' })).toEqual([AGENDA]);
   });
 
   it('filtra pelo tipo', () => {
@@ -79,22 +79,24 @@ describe('filtrarMissoes', () => {
   });
 
   it('combina os filtros (todos precisam bater)', () => {
-    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, busca: 'bot', stack: 'Python', rank: 'E' })).toEqual(
-      [],
-    );
-    expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, busca: 'bot', stack: 'Python', rank: 'B' })).toEqual([
-      BOT,
-    ]);
+    expect(
+      filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, busca: 'bot', stack: 'Python', prioridade: 'baixa' }),
+    ).toEqual([]);
+    expect(
+      filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, busca: 'bot', stack: 'Python', prioridade: 'alta' }),
+    ).toEqual([BOT]);
     expect(filtrarMissoes(TODAS, { ...FILTROS_VAZIOS, tipo: 'dev', tag: 'IA' })).toEqual([BOT]);
   });
 });
 
 describe('lerParametros', () => {
-  it('lê busca, stack, Rank, tipo, tag e vista da URL', () => {
+  it('lê busca, stack, prioridade, tipo, tag e vista da URL', () => {
     expect(
-      lerParametros(new URLSearchParams('busca=gestor&stack=Next.js&rank=C&tipo=dev&tag=IA&vista=lista')),
+      lerParametros(
+        new URLSearchParams('busca=gestor&stack=Next.js&prioridade=alta&tipo=conteudo&tag=IA&vista=lista'),
+      ),
     ).toEqual({
-      filtros: { busca: 'gestor', stack: 'Next.js', rank: 'C', tipo: 'dev', tag: 'IA' },
+      filtros: { busca: 'gestor', stack: 'Next.js', prioridade: 'alta', tipo: 'conteudo', tag: 'IA' },
       vista: 'lista',
     });
   });
@@ -103,8 +105,8 @@ describe('lerParametros', () => {
     expect(lerParametros(new URLSearchParams())).toEqual({ filtros: FILTROS_VAZIOS, vista: 'quadro' });
   });
 
-  it('descarta Rank, tipo e vista desconhecidos (URL editada à mão)', () => {
-    expect(lerParametros(new URLSearchParams('rank=Z&tipo=xx&vista=tabela'))).toEqual({
+  it('descarta prioridade, tipo e vista desconhecidos (URL editada à mão, ou o rank da v1)', () => {
+    expect(lerParametros(new URLSearchParams('prioridade=urgente&rank=S&tipo=xx&vista=tabela'))).toEqual({
       filtros: FILTROS_VAZIOS,
       vista: 'quadro',
     });
@@ -135,8 +137,8 @@ describe('escreverParametros', () => {
     const filtros = {
       busca: 'gestor de',
       stack: 'Next.js',
-      rank: 'S',
-      tipo: 'geral',
+      prioridade: 'baixa',
+      tipo: 'servico',
       tag: 'Revenda & IA',
     } as const;
     const texto = escreverParametros(filtros, 'lista');
@@ -153,28 +155,11 @@ describe('haFiltroAtivo', () => {
     [{ ...FILTROS_VAZIOS, busca: '   ' }, false],
     [{ ...FILTROS_VAZIOS, busca: 'a' }, true],
     [{ ...FILTROS_VAZIOS, stack: 'Go' }, true],
-    [{ ...FILTROS_VAZIOS, rank: 'A' as const }, true],
+    [{ ...FILTROS_VAZIOS, prioridade: 'alta' as const }, true],
     [{ ...FILTROS_VAZIOS, tipo: 'geral' as const }, true],
     [{ ...FILTROS_VAZIOS, tag: 'IA' }, true],
   ])('%o → %s', (filtros, esperado) => {
     expect(haFiltroAtivo(filtros)).toBe(esperado);
-  });
-});
-
-describe('dicaSemResultado', () => {
-  it('Rank com tipo Geral explica que Gerais não têm Rank (RN-15)', () => {
-    expect(dicaSemResultado({ ...FILTROS_VAZIOS, tipo: 'geral', rank: 'S' })).toBe(
-      'Projetos Gerais não têm Rank. Tire o filtro de Rank para vê-los.',
-    );
-  });
-
-  it.each([
-    ['sem filtro', FILTROS_VAZIOS],
-    ['só o tipo Geral', { ...FILTROS_VAZIOS, tipo: 'geral' as const }],
-    ['só o Rank', { ...FILTROS_VAZIOS, rank: 'S' as const }],
-    ['Rank com tipo Desenvolvimento', { ...FILTROS_VAZIOS, tipo: 'dev' as const, rank: 'S' as const }],
-  ])('%s não tem dica', (_caso, filtros) => {
-    expect(dicaSemResultado(filtros)).toBeNull();
   });
 });
 

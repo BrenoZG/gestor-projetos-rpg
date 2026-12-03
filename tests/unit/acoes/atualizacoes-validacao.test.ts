@@ -23,8 +23,23 @@ describe('validarFormularioAtualizacao', () => {
         titulo: 'Corrige o login no Safari',
         descricao: 'O cookie de sessão não era renovado.\n\nAgora é.',
         projetoId: MISSAO,
+        prioridade: 'media',
+        prazo: null,
       },
     });
+  });
+
+  it('lê a prioridade e o prazo da tarefa', () => {
+    const resultado = validarFormularioAtualizacao({ ...VALIDA, prioridade: 'alta', prazo: '2026-12-05' });
+    expect(resultado.ok && [resultado.dados.prioridade, resultado.dados.prazo]).toEqual([
+      'alta',
+      '2026-12-05',
+    ]);
+  });
+
+  it('recusa prioridade e prazo inválidos', () => {
+    expect(erroDe('prioridade', 'urgente')).toBe('Escolha a prioridade: alta, média ou baixa.');
+    expect(erroDe('prazo', '2026-13-01')).toBe('Informe uma data válida para o prazo.');
   });
 
   it.each([

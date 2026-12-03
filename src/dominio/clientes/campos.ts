@@ -28,3 +28,11 @@ export function mascararContato(contato: string | null): string | null {
   if (digitos.length <= DIGITOS_VISIVEIS_TELEFONE) return MASCARA;
   return `${MASCARA} ${digitos.slice(-DIGITOS_VISIVEIS_TELEFONE)}`;
 }
+
+/** Campos que o dono preenche; os opcionais vêm `null` quando vazios. */
+export type DadosCliente = {
+  nome: string;
+  empresa: string | null;
+  contato: string | null;
+  observacoes: string | null;
+};

@@ -8,6 +8,8 @@ import type { FaseProjeto, Prioridade } from '@/dominio/missoes/campos';
 const FUSO = 'America/Sao_Paulo';
 /** Janela de "vencendo": de hoje até hoje + 3 dias corridos, inclusive. */
 export const DIAS_VENCENDO = 3;
+/** Máximo de itens fixados em Hoje, somando projetos e tarefas (o banco também confere). */
+export const LIMITE_FIXADOS = 5;
 /** Projeto em Desenho ou Desenvolvimento sem edição há este tanto de dias está parado. */
 export const DIAS_PARADO = 14;
 const MS_POR_DIA = 24 * 60 * 60 * 1000;

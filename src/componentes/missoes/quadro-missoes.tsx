@@ -16,11 +16,9 @@ import {
 import { moverMissao } from '@/acoes/missoes';
 import type { ResultadoMovimento } from '@/acoes/missoes-estado';
 import { AvisoErro } from '@/componentes/aviso-erro';
-import { useSistema } from '@/componentes/sistema/provedor-sistema';
 import type { Missao } from '@/dados/missoes';
-import { ehStatusMissao, type StatusMissao } from '@/dominio/missoes/campos';
+import { ehFaseProjeto, type FaseProjeto } from '@/dominio/missoes/campos';
 import {
-  dicaSemResultado,
   escreverParametros,
   filtrarMissoes,
   haFiltroAtivo,
@@ -47,7 +45,7 @@ const FALHA_DE_REDE: ResultadoMovimento = {
   mensagem: 'Não foi possível mover agora. Confira a conexão e tente de novo.',
 };
 
-type Movimento = { id: string; status: StatusMissao };
+type Movimento = { id: string; fase: FaseProjeto };
 
 type PluginsDoQuadro = NonNullable<ComponentProps<typeof DragDropProvider>['plugins']>;
 
@@ -75,13 +73,12 @@ export function QuadroMissoes({ missoes, nonce }: { missoes: Missao[]; nonce: st
   const [{ filtros, vista }, setParametros] = useState(() =>
     lerParametros(new URLSearchParams(parametrosDaUrl.toString())),
   );
-  const [missoesOtimistas, aplicarMovimento] = useOptimistic(missoes, (atuais, { id, status }: Movimento) =>
-    atuais.map((missao) => (missao.id === id ? { ...missao, status } : missao)),
+  const [missoesOtimistas, aplicarMovimento] = useOptimistic(missoes, (atuais, { id, fase }: Movimento) =>
+    atuais.map((missao) => (missao.id === id ? { ...missao, fase } : missao)),
   );
   const [pendente, iniciarTransicao] = useTransition();
   const [anuncio, setAnuncio] = useState('');
   const [erro, setErro] = useState<string | null>(null);
-  const sistema = useSistema();
   /** Missão movida pelo botão: o foco volta ao botão dela, na coluna nova (ou na antiga, se falhar). */
   const focoPendente = useRef<string | null>(null);
 
@@ -107,37 +104,28 @@ export function QuadroMissoes({ missoes, nonce }: { missoes: Missao[]; nonce: st
     window.history.replaceState(null, '', consulta ? `${caminho}?${consulta}` : caminho);
   }
 
-  function mover(id: string, status: StatusMissao, peloBotao: boolean): void {
+  function mover(id: string, fase: FaseProjeto, peloBotao: boolean): void {
     const missao = missoesOtimistas.find((item) => item.id === id);
-    if (!missao || missao.status === status) return;
+    if (!missao || missao.fase === fase) return;
     if (peloBotao) focoPendente.current = id;
     setErro(null);
-    // Fora da transição: a reserva vale antes de a resposta trazer a cinemática.
-    sistema.reservar();
     iniciarTransicao(async () => {
-      aplicarMovimento({ id, status });
+      aplicarMovimento({ id, fase });
       let resultado: ResultadoMovimento;
       try {
-        resultado = await moverMissao(id, status);
+        resultado = await moverMissao(id, fase);
       } catch {
         resultado = FALHA_DE_REDE;
       }
-      const recompensa = resultado.ok ? resultado.recompensa : undefined;
-      sistema.mostrarConclusao(
-        recompensa
-          ? { nome: missao.nome, recompensa, idRetorno: peloBotao ? idBotaoMover(id) : undefined }
-          : null,
-      );
-      // O resultado da conclusão é lido na Janela do Sistema; o anúncio diz só o movimento.
-      if (resultado.ok) setAnuncio(`${missao.nome} movido para ${TITULOS_COLUNA[status]}.`);
+      if (resultado.ok) setAnuncio(`${missao.nome} movido para ${TITULOS_COLUNA[fase]}.`);
       else setErro(resultado.mensagem);
     });
   }
 
   function aoSoltar({ canceled, operation }: DragEndEvent): void {
     if (canceled || !operation.source || !operation.target) return;
-    const status = String(operation.target.id);
-    if (ehStatusMissao(status)) mover(String(operation.source.id), status, false);
+    const fase = String(operation.target.id);
+    if (ehFaseProjeto(fase)) mover(String(operation.source.id), fase, false);
   }
 
   const filtradas = filtrarMissoes(missoesOtimistas, filtros);
@@ -165,7 +153,7 @@ export function QuadroMissoes({ missoes, nonce }: { missoes: Missao[]; nonce: st
 
       {filtroAtivo && filtradas.length === 0 && (
         <p className="rounded-md border border-dashed border-borda-campo px-6 py-6 text-center text-texto">
-          {dicaSemResultado(filtros) ?? 'Nenhum projeto com esses filtros.'}
+          Nenhum projeto com esses filtros.
         </p>
       )}
 
@@ -173,15 +161,16 @@ export function QuadroMissoes({ missoes, nonce }: { missoes: Missao[]; nonce: st
         <ListaMissoes missoes={filtradas} total={missoesOtimistas.length} />
       ) : (
         <DragDropProvider sensors={SENSORES} plugins={plugins} onDragEnd={aoSoltar}>
-          <div className="grid flex-1 gap-5 lg:grid-cols-3">
+          {/* Sete fases não cabem lado a lado: a faixa rola na horizontal, cada coluna com largura fixa. */}
+          <div className="-mx-4 flex flex-1 snap-x gap-4 overflow-x-auto px-4 pb-2">
             {COLUNAS.map((coluna, indice) => (
               <ColunaMissoes
                 key={coluna.id}
                 coluna={coluna}
-                missoes={filtradas.filter((missao) => missao.status === coluna.id)}
+                missoes={filtradas.filter((missao) => missao.fase === coluna.id)}
                 filtrada={filtroAtivo}
                 indice={indice}
-                aoMover={(id, status) => mover(id, status, true)}
+                aoMover={(id, fase) => mover(id, fase, true)}
               />
             ))}
           </div>

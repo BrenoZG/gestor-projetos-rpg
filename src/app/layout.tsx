@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { connection } from 'next/server';
 
-import { obterPreferenciaEfeitos } from '@/lib/efeitos-servidor';
-
 import './globals.css';
 
 /**
@@ -49,8 +47,8 @@ export const instant = false;
 
 /** Sistema privado: a URL de produção não deve ser indexada por buscadores. */
 export const metadata: Metadata = {
-  title: { default: 'Gestor de Projetos', template: '%s · Gestor de Projetos' },
-  description: 'Gestão de projetos pessoais com progressão estilo RPG.',
+  title: { default: 'Painel de Trabalho e Gestão', template: '%s · Painel' },
+  description: 'Projetos, tarefas, clientes e o foco do dia em um só lugar.',
   robots: { index: false, follow: false },
 };
 
@@ -70,16 +68,9 @@ export const viewport: Viewport = {
 export default async function LayoutRaiz({ children }: LayoutProps<'/'>) {
   // Marca o render como dependente da requisição (ver `instant` acima).
   await connection();
-  // Preferência de Efeitos visuais vinda do cookie: o CSS reage a `data-efeitos`.
-  // Sem cookie, o atributo fica ausente e vale o prefers-reduced-motion do sistema.
-  const efeitos = await obterPreferenciaEfeitos();
 
   return (
-    <html
-      lang="pt-BR"
-      data-efeitos={efeitos ?? undefined}
-      className={`${fonteDisplay.variable} ${fonteCorpo.variable} ${fonteMono.variable}`}
-    >
+    <html lang="pt-BR" className={`${fonteDisplay.variable} ${fonteCorpo.variable} ${fonteMono.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
         {/* Link de salto: primeiro elemento focável, visível só ao receber foco. */}
         <a
@@ -89,8 +80,8 @@ export default async function LayoutRaiz({ children }: LayoutProps<'/'>) {
           Pular para o conteúdo
         </a>
         {/* O <main id="conteudo-principal"> fica com cada layout ou página
-            (ver componentes/conteudo-principal.tsx): o HUD do jogo é cabeçalho
-            e precisa ficar fora dele, para o link de salto pular o HUD. */}
+            (ver componentes/conteudo-principal.tsx): a navegação do Painel fica
+            fora dele, para o link de salto pular a navegação. */}
         {children}
       </body>
     </html>
