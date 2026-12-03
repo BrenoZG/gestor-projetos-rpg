@@ -13,15 +13,15 @@ import { CLASSES_ACAO_PRINCIPAL, CLASSES_ACAO_SECUNDARIA, TelaSistema } from '@/
 export default function Erro({ retry }: { error: unknown; retry: () => void }) {
   return (
     <TelaSistema
-      rotulo="[ SISTEMA ] · FALHA"
-      titulo="O Sistema tropeçou"
+      rotulo="Erro"
+      titulo="Algo deu errado"
       acoes={
         <>
           <button type="button" onClick={() => retry()} className={CLASSES_ACAO_PRINCIPAL}>
             Tentar de novo
           </button>
           <Link href="/" className={CLASSES_ACAO_SECUNDARIA}>
-            Voltar ao Quadro
+            Voltar para Hoje
           </Link>
         </>
       }

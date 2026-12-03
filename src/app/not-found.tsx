@@ -5,15 +5,15 @@ import { CLASSES_ACAO_PRINCIPAL, TelaSistema } from '@/componentes/tela-sistema'
 
 export const metadata: Metadata = { title: 'Área desconhecida' };
 
-/** Página não encontrada (404), no tema do Sistema. */
+/** Página não encontrada (404). */
 export default function NaoEncontrada() {
   return (
     <TelaSistema
-      rotulo="[ SISTEMA ] · ERRO 404"
-      titulo="Área desconhecida"
+      rotulo="Erro 404"
+      titulo="Página não encontrada"
       acoes={
         <Link href="/" className={CLASSES_ACAO_PRINCIPAL}>
-          Voltar ao Quadro de Projetos
+          Voltar para Hoje
         </Link>
       }
     >
