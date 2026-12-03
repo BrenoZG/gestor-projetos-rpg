@@ -74,6 +74,8 @@ body {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Sem isto, o cartão com [animation-delay:…] ficaria escondido até o atraso passar. */
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
