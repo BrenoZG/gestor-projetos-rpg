@@ -14,6 +14,9 @@ const FALHA_DE_REDE: ResultadoMovimento = {
 /**
  * Liga e desliga o item no foco de Hoje (D5). É um botão de alternância
  * (`aria-pressed`): o leitor de tela anuncia "pressionado" quando está fixado.
+ * O texto não muda com o estado (padrão ARIA de toggle) e o nome acessível
+ * começa pelo texto visível, para o comando de voz achar o botão (WCAG 2.5.3).
+ * Ligado, o estado aparece também na estrela preenchida e no negrito, não só na cor.
  * O limite de 5 fixados vem do banco e volta como mensagem.
  *
  * @param props - Tipo e id do item, nome (para o rótulo) e se já está fixado.
@@ -54,7 +57,7 @@ export function BotaoFixar({
         type="button"
         onClick={alternar}
         aria-pressed={atual}
-        aria-label={`Foco de hoje: ${nome}`}
+        aria-label={`Fixar em Hoje: ${nome}`}
         disabled={pendente}
         className={`inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md border px-4 text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento disabled:cursor-wait ${
           atual
@@ -75,7 +78,7 @@ export function BotaoFixar({
             strokeLinejoin="round"
           />
         </svg>
-        {atual ? 'No foco de hoje' : 'Fixar em Hoje'}
+        Fixar em Hoje
       </button>
       {erro && <AvisoErro titulo="Foco de hoje não mudou.">{erro}</AvisoErro>}
     </div>
