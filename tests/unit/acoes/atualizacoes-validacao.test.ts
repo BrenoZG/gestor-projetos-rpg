@@ -56,9 +56,9 @@ describe('validarFormularioAtualizacao', () => {
   });
 
   it.each([
-    ['', 'Descreva o que foi feito.'],
-    ['   ', 'Descreva o que foi feito.'],
-    [undefined, 'Descreva o que foi feito.'],
+    ['', 'Descreva a tarefa.'],
+    ['   ', 'Descreva a tarefa.'],
+    [undefined, 'Descreva a tarefa.'],
     ['d'.repeat(5001), 'A descrição aceita até 5.000 caracteres.'],
   ])('recusa a descrição %j', (descricao, mensagem) => {
     expect(erroDe('descricao', descricao)).toBe(mensagem);
