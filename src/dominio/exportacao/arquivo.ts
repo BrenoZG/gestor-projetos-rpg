@@ -8,8 +8,9 @@ const FORMATO_EXPORT = 'gestor-projetos-rpg/export';
 /**
  * Sobe quando o formato muda (tabela ou coluna nova): um import futuro lê por ela.
  * 2 = Painel v2 (ADR-0012): `clientes` e as colunas de fase, prioridade, prazo e foco.
+ * 3 = Sincronia (ADR-0013): as fotografias `sinc_*`; a chave de sincronia nunca sai.
  */
-const VERSAO_FORMATO_EXPORT = 2;
+const VERSAO_FORMATO_EXPORT = 3;
 
 /** Tabelas que saem como lista; o personagem sai como um objeto só. */
 export const TABELAS_EM_LISTA = [
@@ -22,6 +23,10 @@ export const TABELAS_EM_LISTA = [
   'projeto_links',
   'atualizacoes',
   'eventos_xp',
+  'sinc_projetos',
+  'sinc_sessoes',
+  'sinc_agentes',
+  'sinc_registros',
 ] as const;
 
 export type TabelaEmLista = (typeof TABELAS_EM_LISTA)[number];

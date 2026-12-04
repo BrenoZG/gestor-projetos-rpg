@@ -217,7 +217,7 @@ Cria (`p_id` nulo) ou altera uma Missão com tipo, stacks ou ferramentas, tags e
 Renomeia uma tag do usuário (`p_id`) para `p_nome` (sem espaços nas pontas). Se o nome novo já é de outra tag do usuário (comparação da RN-05), devolve o conflito sem mudar nada; com `p_juntar`, **numa transação**, passa os vínculos para a tag existente (`on conflict do nothing` descarta o vínculo repetido), dá a ela a grafia digitada e exclui a tag renomeada (RN-19). Devolve uma linha `(resultado, projetos, destino)`: `resultado` é `renomeada`, `conflito` ou `juntada`; `projetos`, quantas Missões tinham a tag; `destino`, a grafia final (no conflito, a da tag existente). Trava as duas tags com `for update`. `SECURITY INVOKER`, sob o RLS. Erros: `P0002` tag inexistente ou de outro usuário · `23514` nome fora da regra (CHECK da tabela).
 
 ### Função `exportar_dados`
-Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personagem` (objeto ou nulo) e uma lista por tabela (`clientes` desde a 2.0, `projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`, `eventos_xp`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão. **2.0:** `versao_formato` 2 (`clientes` e as colunas novas; ADR-0012); o `formato` continua `gestor-projetos-rpg/export`, porque é contrato de dados, não marca.
+Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personagem` (objeto ou nulo) e uma lista por tabela (`clientes` desde a 2.0, `projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`, `eventos_xp`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão. **2.0:** `versao_formato` 2 (`clientes` e as colunas novas; ADR-0012); o `formato` continua `gestor-projetos-rpg/export`, porque é contrato de dados, não marca. **2.1:** `versao_formato` 3 (`sinc_projetos`, `sinc_sessoes`, `sinc_agentes`, `sinc_registros`; ADR-0013). A chave de sincronia e os envios nunca saem.
 
 ### `atualizacoes` — grão: 1 linha por Atualização
 | Coluna | Tipo | Regra |
@@ -248,6 +248,18 @@ Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personage
 | — | | `UNIQUE (user_id, referencia_id, tipo)`: garante RN-06a no banco; o dono na chave impede que um usuário ocupe o par de outro |
 
 **Append-only** (ADR-0011): o RLS deixa o dono ler; inserir só para item próprio; apagar só o evento de criação de item já excluído. Não há `UPDATE`. As funções gravam o item e o evento numa transação, com o XP calculado no domínio (ADR-0003). A única remoção é a revogação do XP de criação (RN-06c), feita pelo trigger `revogar_xp_de_criacao` (`AFTER DELETE` em `projetos` e `atualizacoes`), que vale também na cascata. Índice `(user_id, trilha) include (xp)` para a soma do HUD.
+
+### Sincronia (2.1) — fotografias enviadas pelo PC (ADR-0013, RF-35..40)
+| Tabela | Grão | Chave | Como muda |
+|---|---|---|---|
+| `chaves_sincronia` | 1 linha por chave gerada | `id`; `hash` único; 1 ativa por usuário (índice parcial) | `registrar_chave_sincronia` revoga a anterior e grava o hash; `revogar_chave_sincronia`. Ninguém lê `hash` |
+| `sinc_envios` | 1 linha por envio com chave válida | `id` | Base do limite de 30/h; linhas com mais de 1 dia são apagadas a cada envio. Interna: sem acesso pela Data API |
+| `sinc_projetos` | 1 linha por pasta de projeto do PC | `(user_id, pasta)` | Fotografia: o lote com `projetos` substitui o conjunto. `projeto_id` liga ao projeto do dono (`on delete set null`) |
+| `sinc_sessoes` | 1 linha por sessão do Claude Code | `(user_id, sessao)` | Upsert; nunca apagada pela sincronia. Sem texto de mensagem |
+| `sinc_agentes` | 1 linha por agente | `(user_id, nome)` | Fotografia, como `sinc_projetos` |
+| `sinc_registros` | 1 linha de `decisoes.md` ou `historico.md` | `(user_id, hash)`; hash = SHA-256 de pasta, tipo e texto, calculado no banco | Só insere (`on conflict do nothing`); nunca apagada pela sincronia |
+
+**Função `receber_sincronia(p_chave, p_lote)`:** `SECURITY DEFINER`, `search_path` vazio, executável só por `anon`. A ordem é: confere o formato da chave e o hash ativo, trava por chave, conta o limite (o envio conta mesmo se o lote for recusado), confere tamanho (≤ 256 KB) e forma, e grava num bloco próprio. Um erro de tipo ou de `CHECK` vira `lote-invalido` sem gravar nada. Uma parte ausente do lote não muda. Uma pasta sem projeto cria um projeto Geral em Desenvolvimento; os campos do dono nunca são alterados (D11). Leitura das tabelas `sinc_*`: só o dono, por RLS e `GRANT SELECT`.
 
 ## 3. Segurança no banco
 
