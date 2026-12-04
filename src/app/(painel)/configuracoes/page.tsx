@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Suspense } from 'react';
 
 import { sair } from '@/acoes/sessao';
 import { CabecalhoPagina, CLASSES_PAGINA } from '@/componentes/cabecalho-pagina';
 import { ExportarDados } from '@/componentes/configuracoes/exportar-dados';
+import { SecaoSincronia } from '@/componentes/configuracoes/secao-sincronia';
+import { CarregandoBloco } from '@/componentes/sincronia/carregando-bloco';
 import { CLASSES_ACAO_SECUNDARIA } from '@/componentes/tela-sistema';
 
 export const metadata: Metadata = { title: 'Configurações' };
 
 /**
- * Configurações: tags, backup dos dados e saída. No celular, é o destino "Mais"
+ * Configurações: tags, backup dos dados, chave de sincronia (RF-35) e saída. No celular, é o destino "Mais"
  * da barra inferior, por isso reúne Tags e Sair.
  *
  * @returns A página.
@@ -17,7 +20,10 @@ export const metadata: Metadata = { title: 'Configurações' };
 export default function PaginaConfiguracoes() {
   return (
     <div className={CLASSES_PAGINA}>
-      <CabecalhoPagina titulo="Configurações" descricao="Tags, backup dos seus dados e sessão." />
+      <CabecalhoPagina
+        titulo="Configurações"
+        descricao="Tags, backup dos seus dados, sincronia com o PC e sessão."
+      />
 
       <div className="flex max-w-2xl flex-col gap-4">
         <section
@@ -34,6 +40,10 @@ export default function PaginaConfiguracoes() {
         </section>
 
         <ExportarDados />
+
+        <Suspense fallback={<CarregandoBloco rotulo="Carregando a sincronia" linhas={3} />}>
+          <SecaoSincronia />
+        </Suspense>
 
         <section
           aria-labelledby="titulo-sessao"
