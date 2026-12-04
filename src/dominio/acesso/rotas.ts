@@ -5,6 +5,9 @@ export const ROTA_INICIAL = '/';
 export const ROTA_PROJETOS = '/projetos';
 export const ROTA_CLIENTES = '/clientes';
 export const ROTA_CONFIGURACOES = '/configuracoes';
+/** Agentes e sessões enviados pelo PC (RF-39). */
+export const ROTA_AGENTES = '/agentes';
+export const ROTA_SESSOES = '/sessoes';
 /** Export JSON (RF-14): exige login, como toda rota fora de `ROTAS_PUBLICAS`. */
 export const ROTA_EXPORTAR = '/api/exportar';
 

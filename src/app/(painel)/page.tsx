@@ -8,6 +8,8 @@ import { CabecalhoPagina, CLASSES_PAGINA } from '@/componentes/cabecalho-pagina'
 import { BotaoFixar } from '@/componentes/hoje/botao-fixar';
 import { CarregandoMissao } from '@/componentes/missoes/carregando-missao';
 import { EtiquetaPrazo, EtiquetaPrioridade } from '@/componentes/missoes/etiquetas-de-gestao';
+import { AvisoSincronia } from '@/componentes/sincronia/aviso-sincronia';
+import { CarregandoBloco } from '@/componentes/sincronia/carregando-bloco';
 import { CLASSES_ACAO_SECUNDARIA } from '@/componentes/tela-sistema';
 import { ROTA_PROJETOS } from '@/dominio/acesso/rotas';
 import { DIAS_PARADO, DIAS_VENCENDO, LIMITE_FIXADOS, type ItemDeHoje } from '@/dominio/hoje/hoje';
@@ -154,10 +156,14 @@ async function ConteudoHoje() {
 export default async function PaginaHoje() {
   // O dia vem do relógio: só na requisição real, nunca num render prévio.
   await connection();
-  const data = DATA_POR_EXTENSO.format(new Date());
+  const agora = new Date();
+  const data = DATA_POR_EXTENSO.format(agora);
   return (
     <div className={CLASSES_PAGINA}>
       <CabecalhoPagina titulo="Hoje" descricao={data.charAt(0).toUpperCase() + data.slice(1)} />
+      <Suspense fallback={<CarregandoBloco rotulo="Carregando a última sincronia" linhas={1} />}>
+        <AvisoSincronia agora={agora} />
+      </Suspense>
       <Suspense fallback={<CarregandoMissao />}>
         <ConteudoHoje />
       </Suspense>
