@@ -20,6 +20,10 @@ const DADOS: DadosExportados = {
   projeto_links: [],
   atualizacoes: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
   eventos_xp: [{ id: 'e1' }],
+  sinc_projetos: [{ pasta: 'P' }],
+  sinc_sessoes: [],
+  sinc_agentes: [],
+  sinc_registros: [{ hash: 'h1' }, { hash: 'h2' }],
 };
 
 describe('montarArquivoExport', () => {
@@ -27,7 +31,7 @@ describe('montarArquivoExport', () => {
     const agora = new Date('2026-10-31T23:30:00.000Z');
     expect(montarArquivoExport(DADOS, agora)).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 2,
+      versao_formato: 3,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
@@ -86,6 +90,10 @@ describe('contarRegistros', () => {
       projeto_links: 0,
       atualizacoes: 3,
       eventos_xp: 1,
+      sinc_projetos: 1,
+      sinc_sessoes: 0,
+      sinc_agentes: 0,
+      sinc_registros: 2,
     });
   });
 });

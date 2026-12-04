@@ -17,6 +17,10 @@ const DADOS = {
   projeto_links: [],
   atualizacoes: [{ id: 'a1' }, { id: 'a2' }],
   eventos_xp: [],
+  sinc_projetos: [],
+  sinc_sessoes: [],
+  sinc_agentes: [],
+  sinc_registros: [],
 };
 
 function clienteFalso({
@@ -51,7 +55,7 @@ describe('responderExport', () => {
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
     expect(await resposta.json()).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 2,
+      versao_formato: 3,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
@@ -72,6 +76,10 @@ describe('responderExport', () => {
       projetos: 1,
       atualizacoes: 2,
       eventos_xp: 0,
+      sinc_projetos: 0,
+      sinc_sessoes: 0,
+      sinc_agentes: 0,
+      sinc_registros: 0,
       bytes: tamanho,
     });
     expect(linha).not.toContain('Projeto secreto');

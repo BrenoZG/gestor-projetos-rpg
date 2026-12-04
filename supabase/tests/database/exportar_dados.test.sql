@@ -55,7 +55,7 @@ create temporary table export_a on commit drop as select public.exportar_dados()
 select is(
   (select array_agg(chave order by chave) from export_a, jsonb_object_keys(dados) as chave),
   array['atualizacoes', 'clientes', 'eventos_xp', 'personagem', 'projeto_links', 'projeto_stacks', 'projeto_tags',
-        'projetos', 'stacks', 'tags'],
+        'projetos', 'sinc_agentes', 'sinc_projetos', 'sinc_registros', 'sinc_sessoes', 'stacks', 'tags'],
   'o export tem uma chave por tabela do usuário'
 );
 
@@ -149,7 +149,8 @@ select is(
   jsonb_build_object(
     'personagem', null, 'clientes', '[]'::jsonb, 'projetos', '[]'::jsonb, 'stacks', '[]'::jsonb, 'projeto_stacks', '[]'::jsonb,
     'tags', '[]'::jsonb, 'projeto_tags', '[]'::jsonb, 'projeto_links', '[]'::jsonb,
-    'atualizacoes', '[]'::jsonb, 'eventos_xp', '[]'::jsonb
+    'atualizacoes', '[]'::jsonb, 'eventos_xp', '[]'::jsonb,
+    'sinc_projetos', '[]'::jsonb, 'sinc_sessoes', '[]'::jsonb, 'sinc_agentes', '[]'::jsonb, 'sinc_registros', '[]'::jsonb
   ),
   'usuário sem dados recebe listas vazias'
 );

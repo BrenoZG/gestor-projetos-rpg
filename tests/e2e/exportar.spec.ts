@@ -29,7 +29,7 @@ test.describe('Export JSON (RF-14)', () => {
     expect(download.suggestedFilename()).toMatch(NOME_DO_ARQUIVO);
     const texto = await lerDownload(download);
     const arquivo = JSON.parse(texto);
-    expect(arquivo).toMatchObject({ formato: 'gestor-projetos-rpg/export', versao_formato: 2 });
+    expect(arquivo).toMatchObject({ formato: 'gestor-projetos-rpg/export', versao_formato: 3 });
     expect(arquivo.dados.projetos.map((projeto: { nome: string }) => projeto.nome)).toContain(nome);
     expect(arquivo.dados.stacks.map((stack: { nome: string }) => stack.nome)).toContain('Python');
     expect(Array.isArray(arquivo.dados.clientes), 'clientes no formato 2').toBe(true);
