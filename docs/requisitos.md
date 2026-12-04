@@ -1,6 +1,8 @@
 # Especificação de Requisitos — Painel de Trabalho e Gestão
 
-> Versão 2.0 · Fase 1 da v2 (ADR-0012). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+> Versão 2.1 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+>
+> **2.1 (2026-12-04, Painel v2 — Fase 2, Sincronia):** o PC envia ao Painel, por uma chave pessoal (ADR-0013), o estado de cada projeto, as sessões do Claude Code, os agentes e as linhas de decisões e histórico (RF-35 a RF-40). RNF-01 ganha a exceção da rota `/api/sincronizar`, que autentica pela chave. Os RF-24 a RF-28 da proposta de sincronia viraram RF-35 a RF-39 (os números já eram de tags e tipos); RF-40 é a ampliação C9 do centro. Origem: mandato da Fase 2 (2026-12-01) e respostas do dono de 2026-12-04.
 >
 > **2.0 (2026-12-03, Painel v2 — Fase 1):** o Gestor de Projetos vira **Painel de Trabalho e Gestão** (ADR-0012). A interface deixa de ter jogo: **saem** XP, níveis, medalhas, Rank do Projeto e do Aventureiro, Classes, Maestria e Domínio, a Ficha, o atalho `C`, a cinemática e a Janela do Sistema (RF-12, RF-15 a RF-19, RN-06 a RN-14 e RN-18 ficam **retirados**; as tabelas continuam no banco até a Fase 3, sem uso pela interface). **Entram** as fases do projeto (RF-30, RN-20), prioridade e prazo em projetos e tarefas (RF-31), quatro tipos (RF-23 revisto), clientes (RF-32, RN-22) e a tela Hoje como início (RF-33, RF-34, RN-21, RN-23). Na interface, Missão é **Projeto** e Atualização é **Tarefa**; no código e no banco os nomes não mudam. O Quadro (RF-20) e a Lista (RF-22) passam a ser por fase, e o filtro por Rank (RF-21) vira filtro por prioridade. RNF-03: a rolagem horizontal é permitida só dentro do Quadro e da Lista (conteúdo em duas dimensões); a página nunca rola na horizontal. RNF-02 sobe para WCAG 2.2 AA. Origem: proposta do Painel v2 aprovada pelo dono em 2026-12-01.
 >
@@ -123,6 +125,12 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RF-32 | O sistema deve permitir cadastrar, editar e excluir Clientes (nome de 2 a 120 caracteres, único sem diferenciar maiúsculas; empresa, contato e observações opcionais) e ligar cada Projeto a no máximo um Cliente, conforme RN-22. | Must |
 | RF-33 | O sistema deve abrir na tela Hoje, que mostra os itens fixados, os atrasados, os que vencem em breve e os projetos parados, conforme RN-23. | Must |
 | RF-34 | O sistema deve permitir fixar e soltar Projetos e Tarefas abertos no foco de Hoje, conforme RN-21. | Must |
+| RF-35 | O dono deve poder gerar, na tela Configurações, uma chave pessoal de sincronia, mostrada uma única vez, ver a data do último uso e revogá-la; gerar uma nova revoga a anterior (ADR-0013). | Must |
+| RF-36 | O sistema deve aceitar, pela chave, fotografias de projetos (Agora, Próximos passos, Pendências do dono, branch, PRs abertos, último CI), sessões (início, fim, duração, custo, modelos, conclusão) e agentes (nome, descrição, modelo, esforço), sem sobrescrever os campos que o dono edita. | Must |
+| RF-37 | O lado do PC não deve enviar nenhum dado de pasta com `CONFIDENCIALIDADE.md` ou `_NAO_VERSIONAR`, em projetos, sessões ou registros. | Must |
+| RF-38 | O sistema deve exibir no topo da Hoje há quanto tempo foi a última sincronia e, quando passar de 24 h, um aviso com texto e ícone anunciado em `role="status"`. | Must |
+| RF-39 | O sistema deve listar os agentes com modelo e esforço, e as sessões com duração e custo somados por projeto e por mês (fuso America/Sao_Paulo). | Must |
+| RF-40 | O sistema deve receber as linhas de `decisoes.md` e `historico.md` de cada projeto, uma a uma e de forma incremental, e mostrá-las no detalhe do Projeto; linha com padrão de segredo não sobe. | Should |
 
 ## 5. Regras de negócio
 
@@ -169,7 +177,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 
 | ID | Categoria | Requisito |
 |---|---|---|
-| RNF-01 | Segurança | Toda rota exige autenticação. Cadastro público desativado. Acesso validado em três camadas: provedor (cadastro fechado), aplicação (allowlist por ID do GitHub) e banco (RLS `user_id = auth.uid()` em todas as tabelas). |
+| RNF-01 | Segurança | Toda rota exige autenticação; a única exceção à sessão é `POST /api/sincronizar`, que autentica pela chave de sincronia (ADR-0013), com no máximo 30 envios por hora e lote de até 256 KB. Cadastro público desativado. Acesso validado em três camadas: provedor (cadastro fechado), aplicação (allowlist por ID do GitHub) e banco (RLS `user_id = auth.uid()` em todas as tabelas). |
 | RNF-02 | Acessibilidade | WCAG 2.2 nível AA (2.1 até a 1.x). Com `prefers-reduced-motion`, toda animação exibe diretamente o estado final. |
 | RNF-03 | Responsividade | Todas as funcionalidades utilizáveis a partir de 360 px de largura, sem rolagem horizontal. |
 | RNF-04 | Desempenho | Listagem de Projetos em até 1 s no p95, com até 500 Projetos e 5.000 Atualizações. |
@@ -414,4 +422,7 @@ Nenhuma no fechamento da baseline 1.0.
 | RF-30, RF-31, RF-23 (4 tipos), RN-20 | 2.0 | pgTAP (`painel_v2.test.sql`: trigger fase ↔ status, `salvar_missao_v5`) + unitário (domínio, validação, dados, filtros) + E2E |
 | RF-32, RN-22 | 2.0 | pgTAP (RLS e grants de `clientes`, `on delete set null`) + unitário (validação, máscara) + E2E |
 | RF-33, RF-34, RN-21, RN-23 | 2.0 | pgTAP (limite GF001, soltar ao concluir) + unitário (`montarHoje`) + E2E |
+| RF-35, RF-36, RNF-01 (chave) | 2.1 | pgTAP (`sincronia.test.sql`: chave errada, revogada, de outro usuário, 31º envio, lote fora do formato, idempotência, campos do dono intactos) + unitário (rota: tamanho, chave, Zod, mapeamento de respostas) + E2E (gerar e revogar) |
+| RF-37, RF-40 | 2.1 | pytest no DevNine Agent (`test_sincronizar.py`: pasta marcada fora de projetos, sessões e registros; linha com segredo fora; CA-9) |
+| RF-38, RF-39 | 2.1 | Unitário (aviso 23 h × 25 h; soma 60 min e US$ 6 em novembro) + E2E (Agentes, Sessões, aviso, axe, 360 px) |
 | RNF-01..06 | Todos | CI + revisão |

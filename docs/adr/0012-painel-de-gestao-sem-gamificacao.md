@@ -1,6 +1,6 @@
 # ADR-0012: Painel de Trabalho e Gestão — gestão no lugar do jogo, em três fases
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-03
 
 ## Contexto
