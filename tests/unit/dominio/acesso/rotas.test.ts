@@ -3,14 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { decidirRedirecionamento } from '@/dominio/acesso/rotas';
 
 describe('decidirRedirecionamento', () => {
-  it.each(['/', '/projetos', '/ficha', '/entrarx', '/autenticar', '/api/saude/detalhe'])(
-    'manda quem não está logado de %s para /entrar',
-    (caminho) => {
-      expect(decidirRedirecionamento({ caminho, logado: false })).toBe('/entrar');
-    },
-  );
+  it.each([
+    '/',
+    '/projetos',
+    '/ficha',
+    '/entrarx',
+    '/autenticar',
+    '/api/saude/detalhe',
+    '/api/sincronizar/x',
+  ])('manda quem não está logado de %s para /entrar', (caminho) => {
+    expect(decidirRedirecionamento({ caminho, logado: false })).toBe('/entrar');
+  });
 
-  it.each(['/entrar', '/auth/callback', '/api/saude'])(
+  it.each(['/entrar', '/auth/callback', '/api/saude', '/api/sincronizar'])(
     'deixa %s aberto para quem não está logado',
     (caminho) => {
       expect(decidirRedirecionamento({ caminho, logado: false })).toBeNull();
