@@ -21,6 +21,10 @@ const DADOS_DO_BANCO = {
   projeto_links: [],
   atualizacoes: [],
   eventos_xp: [{ id: 'e1', xp: 10 }],
+  sinc_projetos: [{ pasta: 'P' }],
+  sinc_sessoes: [],
+  sinc_agentes: [],
+  sinc_registros: [],
 };
 
 describe('obterDadosExportados', () => {
