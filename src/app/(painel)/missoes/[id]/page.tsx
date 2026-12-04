@@ -12,6 +12,7 @@ import { JanelaMissao } from '@/componentes/missoes/janela-missao';
 import { LinksDaMissao } from '@/componentes/missoes/links-da-missao';
 import { EtiquetaPrazo, EtiquetaPrioridade } from '@/componentes/missoes/etiquetas-de-gestao';
 import { FaseDaMissao } from '@/componentes/missoes/fase-da-missao';
+import { FotografiaDoProjetoNoPc } from '@/componentes/sincronia/fotografia-do-projeto';
 import { CLASSES_ACAO_PRINCIPAL } from '@/componentes/tela-sistema';
 import type { MissaoDesenvolvimento } from '@/dados/missoes';
 import { ROTA_PROJETOS } from '@/dominio/acesso/rotas';
@@ -155,6 +156,8 @@ async function DetalheMissao({ params }: { params: Promise<{ id: string }> }) {
         <Dado rotulo="Conclusão">{formatarDataHora(missao.concluidoEm)}</Dado>
       </dl>
 
+      <FotografiaDoProjetoNoPc projetoId={missao.id} />
+
       <SecaoAtualizacoes
         projetoId={missao.id}
         atualizacoes={historico.atualizacoes}
@@ -179,7 +182,8 @@ async function DetalheMissao({ params }: { params: Promise<{ id: string }> }) {
 
 /**
  * Detalhe de um projeto: fase, foco de hoje, campos, datas (fuso de São
- * Paulo), as tarefas e as ações de editar e excluir.
+ * Paulo), o que o PC sincronizou da pasta (RF-36, RF-40), as tarefas e as
+ * ações de editar e excluir.
  *
  * @param props - `params.id` do projeto.
  * @returns Página de detalhe.

@@ -68,3 +68,154 @@ export async function revogarChave(supabase: ClienteSupabase): Promise<void> {
   const { error } = await supabase.rpc('revogar_chave_sincronia');
   if (error) throw new ErroDeSincronia('revogar_chave_sincronia', error.code);
 }
+
+export type Agente = {
+  nome: string;
+  descricao: string;
+  modelo: string | null;
+  esforco: string | null;
+  sincronizadoEm: string;
+};
+
+type LinhaAgente = {
+  nome: string;
+  descricao: string;
+  modelo: string | null;
+  esforco: string | null;
+  sincronizado_em: string;
+};
+
+/**
+ * Agentes enviados pelo PC, em ordem alfabética (RF-39).
+ *
+ * @throws {ErroDeSincronia} Se o banco falhar.
+ */
+export async function listarAgentes(supabase: ClienteSupabase): Promise<Agente[]> {
+  const { data, error } = await supabase
+    .from('sinc_agentes')
+    .select('nome, descricao, modelo, esforco, sincronizado_em')
+    .order('nome')
+    .returns<LinhaAgente[]>();
+  if (error) throw new ErroDeSincronia('listar_agentes', error.code);
+  return data.map((linha) => ({
+    nome: linha.nome,
+    descricao: linha.descricao,
+    modelo: linha.modelo,
+    esforco: linha.esforco,
+    sincronizadoEm: linha.sincronizado_em,
+  }));
+}
+
+export type Sessao = { pasta: string; inicio: string; duracaoS: number; custoUsd: number | null };
+
+type LinhaSessao = { pasta: string; inicio: string; duracao_s: number; custo_usd: number | string | null };
+
+/** Linhas por página: o mesmo teto (`max_rows`) que a Data API aplica a cada consulta. */
+const LINHAS_POR_PAGINA = 1000;
+
+/**
+ * Sessões iniciadas a partir de uma data, lidas em páginas para passar do
+ * teto de linhas da Data API (RF-39).
+ *
+ * @param desde - Início do período, em ISO 8601.
+ * @throws {ErroDeSincronia} Se o banco falhar.
+ */
+export async function listarSessoesDesde(supabase: ClienteSupabase, desde: string): Promise<Sessao[]> {
+  const sessoes: Sessao[] = [];
+  for (let inicio = 0; ; inicio += LINHAS_POR_PAGINA) {
+    const { data, error } = await supabase
+      .from('sinc_sessoes')
+      .select('pasta, inicio, duracao_s, custo_usd')
+      .gte('inicio', desde)
+      .order('inicio')
+      .order('sessao')
+      .range(inicio, inicio + LINHAS_POR_PAGINA - 1)
+      .returns<LinhaSessao[]>();
+    if (error) throw new ErroDeSincronia('listar_sessoes', error.code);
+    for (const linha of data) {
+      sessoes.push({
+        pasta: linha.pasta,
+        inicio: linha.inicio,
+        duracaoS: linha.duracao_s,
+        // numeric chega como texto pela Data API.
+        custoUsd: linha.custo_usd === null ? null : Number(linha.custo_usd),
+      });
+    }
+    if (data.length < LINHAS_POR_PAGINA) return sessoes;
+  }
+}
+
+export type FotografiaDoProjeto = {
+  pasta: string;
+  mapaAtualizado: string | null;
+  agora: string[];
+  proximos: string[];
+  pendencias: string[];
+  branch: string | null;
+  prs: Array<{ numero: number; titulo: string }>;
+  ci: string | null;
+  sincronizadoEm: string;
+};
+
+export type RegistroDoProjeto = { tipo: 'decisao' | 'historico'; data: string; texto: string };
+
+type LinhaFotografia = {
+  pasta: string;
+  mapa_atualizado: string | null;
+  agora: string[];
+  proximos: string[];
+  pendencias: string[];
+  branch: string | null;
+  prs: Array<{ numero: number; titulo: string }>;
+  ci: string | null;
+  sincronizado_em: string;
+};
+
+/** Quantas linhas de decisões e histórico o detalhe do projeto mostra. */
+const REGISTROS_NO_DETALHE = 20;
+
+/**
+ * Fotografia do PC ligada a um projeto e as linhas mais recentes de decisões e
+ * histórico da mesma pasta (RF-36, RF-40). Projeto sem pasta: `null`.
+ *
+ * @throws {ErroDeSincronia} Se o banco falhar.
+ */
+export async function lerFotografiaDoProjeto(
+  supabase: ClienteSupabase,
+  projetoId: string,
+): Promise<{ fotografia: FotografiaDoProjeto; registros: RegistroDoProjeto[] } | null> {
+  const { data, error } = await supabase
+    .from('sinc_projetos')
+    .select('pasta, mapa_atualizado, agora, proximos, pendencias, branch, prs, ci, sincronizado_em')
+    .eq('projeto_id', projetoId)
+    .order('sincronizado_em', { ascending: false })
+    .limit(1)
+    .maybeSingle<LinhaFotografia>();
+  if (error) throw new ErroDeSincronia('ler_fotografia', error.code);
+  if (!data) return null;
+
+  const { data: registros, error: erroRegistros } = await supabase
+    .from('sinc_registros')
+    .select('tipo, data, texto')
+    .eq('pasta', data.pasta)
+    .order('data', { ascending: false })
+    .order('recebido_em', { ascending: false })
+    .limit(REGISTROS_NO_DETALHE)
+    .returns<RegistroDoProjeto[]>();
+  if (erroRegistros) throw new ErroDeSincronia('listar_registros', erroRegistros.code);
+
+  return {
+    fotografia: {
+      pasta: data.pasta,
+      mapaAtualizado: data.mapa_atualizado,
+      agora: data.agora,
+      proximos: data.proximos,
+      pendencias: data.pendencias,
+      branch: data.branch,
+      prs: data.prs,
+      ci: data.ci,
+      sincronizadoEm: data.sincronizado_em,
+    },
+    registros,
+  };
+}
