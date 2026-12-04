@@ -8,8 +8,11 @@ export const ROTA_CONFIGURACOES = '/configuracoes';
 /** Export JSON (RF-14): exige login, como toda rota fora de `ROTAS_PUBLICAS`. */
 export const ROTA_EXPORTAR = '/api/exportar';
 
+/** Recebe o lote do PC; autentica pela chave de sincronia, não pela sessão (ADR-0013). */
+export const ROTA_SINCRONIZAR = '/api/sincronizar';
+
 /** Abertas a quem não está logado. Comparação exata: `/entrarx` não é pública. */
-const ROTAS_PUBLICAS: ReadonlySet<string> = new Set([ROTA_ENTRAR, '/api/saude']);
+const ROTAS_PUBLICAS: ReadonlySet<string> = new Set([ROTA_ENTRAR, '/api/saude', ROTA_SINCRONIZAR]);
 
 /** Retorno do OAuth: precisa estar aberto, porque é nele que a sessão nasce. */
 const PREFIXO_AUTH = '/auth/';
