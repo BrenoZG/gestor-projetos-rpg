@@ -6,14 +6,14 @@ import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
 import { ARQUIVO_SESSAO, ARQUIVO_TOKEN } from './apoio/caminhos';
-import { EMAIL_TESTE, lerSupabaseLocal } from './apoio/supabase-local';
+import { EMAIL_TESTE, lerSupabaseLocal, limparSincroniaLocal } from './apoio/supabase-local';
 
 /**
  * Cria (se preciso) o usuário de teste no Supabase local, abre uma sessão pela
  * API admin (o login real pelo GitHub não é automatizável) e grava os cookies
- * no formato do `@supabase/ssr`, que o app lê. Também apaga os projetos e os
- * clientes que sobraram de execuções anteriores, para cada execução começar
- * do mesmo ponto.
+ * no formato do `@supabase/ssr`, que o app lê. Também apaga os projetos, os
+ * clientes e os dados da sincronia que sobraram de execuções anteriores, para
+ * cada execução começar do mesmo ponto.
  */
 setup('sessão do usuário de teste', async () => {
   const { url, chavePublica, chaveSecreta } = lerSupabaseLocal();
@@ -50,6 +50,8 @@ setup('sessão do usuário de teste', async () => {
   });
   const { error: erroSessao } = await cliente.auth.setSession(sessao.session);
   if (erroSessao) throw erroSessao;
+
+  limparSincroniaLocal(sessao.session.user.id);
 
   // Limpeza com a própria sessão do usuário: o RLS só deixa apagar o que é dele.
   const comoUsuario = createClient(url, chavePublica, {
