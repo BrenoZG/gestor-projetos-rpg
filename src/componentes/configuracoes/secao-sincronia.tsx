@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { connection } from 'next/server';
+
 import { AvisoErro } from '@/componentes/aviso-erro';
 import { ErroDeSincronia, lerEstadoDaChave, type EstadoDaChave } from '@/dados/sincronia';
 import { formatarDataHora } from '@/lib/datas';
@@ -21,6 +23,9 @@ function descreverSituacao({ ativa }: EstadoDaChave): string {
  * Falha do banco vira aviso genérico; o log leva só a operação e o código.
  */
 export async function SecaoSincronia() {
+  // Dado do usuário: renderiza na requisição. Sem isso, o cliente do Supabase
+  // roda na pré-renderização e o Next interrompe a leitura (cacheComponents).
+  await connection();
   let estado: EstadoDaChave;
   try {
     estado = await lerEstadoDaChave(await criarClienteServidor());
