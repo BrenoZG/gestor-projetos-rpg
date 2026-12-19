@@ -8,13 +8,15 @@ import { ARQUIVO_SESSAO } from './tests/e2e/apoio/caminhos';
  *
  * - Um único usuário de teste e dados compartilhados: os testes rodam em série.
  * - Sem novas tentativas: teste instável tem causa a corrigir, não a esconder.
- * - Localmente usa o Chrome instalado; no CI, o Chromium do Playwright.
+ * - Chromium do Playwright aqui e no CI: o mesmo navegador nos dois lugares,
+ *   sem depender do Chrome instalado na máquina. Depois de atualizar o
+ *   `@playwright/test`, rodar `npx playwright install chromium`.
  */
 
 const PORTA = 3100;
 const ENDERECO = `http://127.0.0.1:${PORTA}`;
 
-const navegador = { ...devices['Desktop Chrome'], channel: process.env.CI ? undefined : 'chrome' };
+const navegador = devices['Desktop Chrome'];
 
 export default defineConfig({
   testDir: 'tests/e2e',
