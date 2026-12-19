@@ -62,7 +62,13 @@ test.describe('Clientes (RF-32, RN-22)', () => {
     ).toBeVisible();
 
     await page.getByRole('textbox', { name: /^Empresa/ }).fill('Ana Modas Ltda');
+    // O sucesso redireciona para a mesma URL: sem esperar a resposta da Server
+    // Action, o reload cancela o envio e a tela volta com o valor antigo.
+    const gravou = page.waitForResponse(
+      (resposta) => resposta.request().method() === 'POST' && 'next-action' in resposta.request().headers(),
+    );
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
+    await gravou;
     await page.reload();
     await expect(page.getByRole('textbox', { name: /^Empresa/ }), 'edição gravada').toHaveValue(
       'Ana Modas Ltda',
