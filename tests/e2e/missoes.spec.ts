@@ -94,7 +94,13 @@ test.describe('Projetos', () => {
 
     const fixar = page.getByRole('button', { name: `Fixar em Hoje: ${nome}` });
     await expect(fixar).toHaveAttribute('aria-pressed', 'false');
+    // O botão é otimista: fica pressionado antes de a Server Action responder.
+    // Sem esperar a resposta, o goto seguinte cancela o envio e nada é fixado.
+    const gravou = page.waitForResponse(
+      (resposta) => resposta.request().method() === 'POST' && 'next-action' in resposta.request().headers(),
+    );
     await fixar.click();
+    await gravou;
     await expect(fixar).toHaveAttribute('aria-pressed', 'true');
 
     await page.goto('/');
