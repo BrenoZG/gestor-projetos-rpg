@@ -16,6 +16,16 @@ async function semViolacoes(pagina: Page, tela: string): Promise<void> {
   expect(resumo, `violações de acessibilidade em ${tela}`).toEqual([]);
 }
 
+/** Mede a tela na largura estreita e devolve a janela ao tamanho de desktop. */
+async function semRolagemHorizontal(pagina: Page, tela: string): Promise<void> {
+  await pagina.setViewportSize({ width: LARGURA_ESTREITA, height: 800 });
+  const transborda = await pagina.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(transborda, `${tela} não pode rolar na horizontal a ${LARGURA_ESTREITA} px`).toBe(false);
+  await pagina.setViewportSize({ width: 1280, height: 800 });
+}
+
 async function enviarLote(requisicao: APIRequestContext, chave: string, lote: object): Promise<number> {
   const resposta = await requisicao.post('/api/sincronizar', {
     headers: { Authorization: `Bearer ${chave}` },
@@ -111,18 +121,17 @@ test.describe.serial('Sincronia com o PC (RF-35 a RF-39)', () => {
 
     await page.goto('/agentes');
     await expect(page.getByRole('heading', { level: 2, name: agente })).toBeVisible();
+    const cartao = page.getByRole('listitem').filter({ hasText: agente });
+    await expect(cartao).toContainText('Modelosonnet');
+    await expect(cartao).toContainText('Esforçolow');
     await semViolacoes(page, 'Agentes');
+    await semRolagemHorizontal(page, 'Agentes');
 
     await page.goto('/sessoes');
     await expect(page.getByRole('row', { name: `${pasta} 1 30 min US$ 1,50` })).toBeVisible();
     await semViolacoes(page, 'Sessões');
 
-    await page.setViewportSize({ width: LARGURA_ESTREITA, height: 800 });
-    const transborda = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(transborda, `Sessões não pode rolar na horizontal a ${LARGURA_ESTREITA} px`).toBe(false);
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await semRolagemHorizontal(page, 'Sessões');
 
     // O projeto nasce da pasta (RF-36): o detalhe mostra o bloco "No PC".
     await page.goto('/projetos');
