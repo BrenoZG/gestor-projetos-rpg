@@ -70,6 +70,7 @@ Regras:
 | Fixar em Hoje | Detalhe do projeto, tarefa, Hoje | Botão de alternância (`aria-pressed`) com texto fixo; ligado, a estrela fica preenchida e o texto em negrito. O nome acessível começa pelo texto visível ("Fixar em Hoje: <item>", WCAG 2.5.3). O 6º fixado volta como aviso de erro |
 | Indicadores | Projetos | Em andamento, Em produção, Atrasados, Pausados (`<dl>`) |
 | Cartão de cliente | Clientes | Nome, empresa, quantos projetos e o contato mascarado |
+| Cartão de agente | Agentes | Boneco (`filhote-agente.tsx`, decorativo), nome, objetivo, o que faz; modelo e esforço quando há sincronia. A cauda mexe só com o ponteiro sobre o cartão |
 
 ## 6. Acessibilidade
 
