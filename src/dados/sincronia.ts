@@ -1,3 +1,4 @@
+import type { AgenteSincronizado } from '@/dominio/agentes/equipe';
 import type { criarClienteServidor } from '@/lib/supabase/servidor';
 
 /**
@@ -69,14 +70,6 @@ export async function revogarChave(supabase: ClienteSupabase): Promise<void> {
   if (error) throw new ErroDeSincronia('revogar_chave_sincronia', error.code);
 }
 
-export type Agente = {
-  nome: string;
-  descricao: string;
-  modelo: string | null;
-  esforco: string | null;
-  sincronizadoEm: string;
-};
-
 type LinhaAgente = {
   nome: string;
   descricao: string;
@@ -90,7 +83,7 @@ type LinhaAgente = {
  *
  * @throws {ErroDeSincronia} Se o banco falhar.
  */
-export async function listarAgentes(supabase: ClienteSupabase): Promise<Agente[]> {
+export async function listarAgentes(supabase: ClienteSupabase): Promise<AgenteSincronizado[]> {
   const { data, error } = await supabase
     .from('sinc_agentes')
     .select('nome, descricao, modelo, esforco, sincronizado_em')
