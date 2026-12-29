@@ -56,7 +56,7 @@ export const CATALOGO_DE_AGENTES = [
     nome: 'hacker-etico',
     titulo: 'Hacker ético',
     objetivo: 'Atacar o que é nosso antes que outro ataque.',
-    oQueFaz: 'Vai testar os projetos como um invasor faria. Ainda não existe: está em estudo.',
+    oQueFaz: 'Testa os projetos como um invasor faria e mostra por onde ele entraria.',
     situacao: 'em-estudo',
   },
 ] as const satisfies readonly {
