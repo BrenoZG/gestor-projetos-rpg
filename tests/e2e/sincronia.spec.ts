@@ -72,7 +72,10 @@ test.describe.serial('Sincronia com o PC (RF-35 a RF-39)', () => {
 
     await page.goto('/agentes');
     await expect(page.getByRole('heading', { level: 1, name: 'Agentes' })).toBeVisible();
-    await expect(page.getByText('Nenhum agente sincronizado.')).toBeVisible();
+    await expect(page.getByText('aparecem depois da primeira sincronia do PC')).toBeVisible();
+    // A equipe aparece mesmo sem sincronia (RF-41): 5 prontos e 1 em estudo.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6);
+    await expect(page.getByRole('listitem').filter({ hasText: 'Hacker ético' })).toContainText('Em estudo');
     await semViolacoes(page, 'Agentes vazia');
 
     await page.goto('/sessoes');

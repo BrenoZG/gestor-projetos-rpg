@@ -1,6 +1,8 @@
 # Especificação de Requisitos — Painel de Trabalho e Gestão
 
-> Versão 2.1 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+> Versão 2.2 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+>
+> **2.2 (2026-12-28, equipe de agentes):** a tela Agentes ganha um boneco por agente, com objetivo e o que faz, e deixa de depender da sincronia para mostrar a equipe (RF-41). Origem: pedido do dono de 2026-12-28.
 >
 > **2.1 (2026-12-04, Painel v2 — Fase 2, Sincronia):** o PC envia ao Painel, por uma chave pessoal (ADR-0013), o estado de cada projeto, as sessões do Claude Code, os agentes e as linhas de decisões e histórico (RF-35 a RF-40). RNF-01 ganha a exceção da rota `/api/sincronizar`, que autentica pela chave. Os RF-24 a RF-28 da proposta de sincronia viraram RF-35 a RF-39 (os números já eram de tags e tipos); RF-40 é a ampliação C9 do centro. Origem: mandato da Fase 2 (2026-12-01) e respostas do dono de 2026-12-04.
 >
@@ -131,6 +133,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RF-38 | O sistema deve exibir no topo da Hoje há quanto tempo foi a última sincronia e, quando passar de 24 h, um aviso com texto e ícone anunciado em `role="status"`. | Must |
 | RF-39 | O sistema deve listar os agentes com modelo e esforço, e as sessões com duração e custo somados por projeto e por mês (fuso America/Sao_Paulo). | Must |
 | RF-40 | O sistema deve receber as linhas de `decisoes.md` e `historico.md` de cada projeto, uma a uma e de forma incremental, e mostrá-las no detalhe do Projeto; linha com padrão de segredo não sobe. | Should |
+| RF-41 | O sistema deve mostrar cada agente com um boneco, o objetivo e o que faz, mesmo sem sincronia: primeiro os prontos, depois os enviados pelo PC sem desenho próprio (boneco neutro) e, por último, os futuros com a etiqueta "Em estudo". | Should |
 
 ## 5. Regras de negócio
 
@@ -425,4 +428,5 @@ Nenhuma no fechamento da baseline 1.0.
 | RF-35, RF-36, RNF-01 (chave) | 2.1 | pgTAP (`sincronia.test.sql`: chave errada, revogada, de outro usuário, 31º envio, lote fora do formato, idempotência, campos do dono intactos) + unitário (rota: tamanho, chave, Zod, mapeamento de respostas) + E2E (gerar e revogar) |
 | RF-37, RF-40 | 2.1 | pytest no DevNine Agent (`test_sincronizar.py`: pasta marcada fora de projetos, sessões e registros; linha com segredo fora; CA-9) |
 | RF-38, RF-39 | 2.1 | Unitário (aviso 23 h × 25 h; soma 60 min e US$ 6 em novembro) + E2E (Agentes, Sessões, aviso, axe, 360 px) |
+| RF-41 | 2.2 | Unitário (`equipe.test.ts`: ordem, junção, neutro, em estudo; `filhote-agente.test.ts`: desenho próprio, sem estilo inline) + E2E (Agentes sem e com sincronia, axe, 360 px) |
 | RNF-01..06 | Todos | CI + revisão |
