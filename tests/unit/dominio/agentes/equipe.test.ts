@@ -53,6 +53,8 @@ describe('montarEquipe (RF-41)', () => {
   it('agente em estudo vira pronto quando o PC passa a enviá-lo', () => {
     const hacker = montarEquipe([sincronizado('hacker-etico')]).find((m) => m.nome === 'hacker-etico');
     expect(hacker?.situacao).toBe('pronto');
+    // Quem diz que está em estudo é a etiqueta: o texto continua valendo depois.
+    expect(hacker?.oQueFaz).not.toMatch(/não existe|em estudo/i);
   });
 
   it('nenhum agente se repete', () => {
