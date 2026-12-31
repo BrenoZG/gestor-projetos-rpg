@@ -1,6 +1,6 @@
 # Modelo de dados
 
-> **Estado:** migrations versionadas em `supabase/migrations/`. Implementado: `personagem` (M1a), `projetos`, `stacks`, `projeto_stacks`, o trigger de datas (M1b); `estilo_arquitetural`, `capacidades` e a função `salvar_missao_v2` (M1c). A `dificuldade` e a `salvar_missao` do M1b saíram na migration `contrair_dificuldade`; `atualizacoes` (M2); `projetos.tipo`, `tags`, `projeto_tags`, `projeto_links` e a função `salvar_missao_v3` (requisitos 1.4, migration `tipos_tags_links`); a `salvar_missao_v2` e o padrão de `estilo_arquitetural` saíram na migration `contrair_tipos`; a função `renomear_tag` e a exclusão de tag sem uso (requisitos 1.5, migration `renomear_tags`); `eventos_xp`, o trigger de revogação e as funções `salvar_missao_v4`, `criar_atualizacao`, `mudar_status_missao`, `mudar_status_atualizacao` e `resumo_xp` (M3, migration `criar_eventos_xp`). A `salvar_missao_v3` saiu na migration `contrair_salvar_missao_v3`. A função `exportar_dados` (M6, migration `exportar_dados`). **2.0:** `clientes`, as colunas de fase, prioridade, prazo e foco de hoje, os triggers de fase ↔ status e de limite de fixados e a função `salvar_missao_v5` (migration `painel_v2_gestao`, ADR-0012). Desde a 2.0, `personagem`, `eventos_xp` e as funções de XP continuam no banco **sem uso pela interface**, para o rollback à v1; saem na Fase 3.
+> **Estado:** migrations versionadas em `supabase/migrations/`. Implementado: `personagem` (M1a), `projetos`, `stacks`, `projeto_stacks`, o trigger de datas (M1b); `estilo_arquitetural`, `capacidades` e a função `salvar_missao_v2` (M1c). A `dificuldade` e a `salvar_missao` do M1b saíram na migration `contrair_dificuldade`; `atualizacoes` (M2); `projetos.tipo`, `tags`, `projeto_tags`, `projeto_links` e a função `salvar_missao_v3` (requisitos 1.4, migration `tipos_tags_links`); a `salvar_missao_v2` e o padrão de `estilo_arquitetural` saíram na migration `contrair_tipos`; a função `renomear_tag` e a exclusão de tag sem uso (requisitos 1.5, migration `renomear_tags`); `eventos_xp`, o trigger de revogação e as funções `salvar_missao_v4`, `criar_atualizacao`, `mudar_status_missao`, `mudar_status_atualizacao` e `resumo_xp` (M3, migration `criar_eventos_xp`). A `salvar_missao_v3` saiu na migration `contrair_salvar_missao_v3`. A função `exportar_dados` (M6, migration `exportar_dados`). **2.0:** `clientes`, as colunas de fase, prioridade, prazo e foco de hoje, os triggers de fase ↔ status e de limite de fixados e a função `salvar_missao_v5` (migration `painel_v2_gestao`, ADR-0012). **2.3:** `personagem`, `eventos_xp`, a `salvar_missao_v4` e as funções de XP saíram na migration `apagar_tabelas_do_jogo` (ADR-0014).
 >
 > Modelo **transacional normalizado (3FN)**: o sistema grava e consulta registros individuais; não há camada analítica separada.
 
@@ -8,25 +8,13 @@
 
 ```mermaid
 erDiagram
-    PERSONAGEM ||--o{ PROJETOS : possui
-    PERSONAGEM ||--o{ STACKS : cadastra
     PROJETOS ||--o{ PROJETO_STACKS : usa
     STACKS ||--o{ PROJETO_STACKS : "aparece em"
     PROJETOS ||--o{ ATUALIZACOES : recebe
-    PERSONAGEM ||--o{ TAGS : cria
     PROJETOS ||--o{ PROJETO_TAGS : marca
     TAGS ||--o{ PROJETO_TAGS : "aparece em"
     PROJETOS ||--o{ PROJETO_LINKS : guarda
-    PERSONAGEM ||--o{ EVENTOS_XP : acumula
 
-    PERSONAGEM {
-        uuid user_id PK "= auth.users.id"
-        text classe "nulo até a 1ª escolha"
-        smallint nivel_maximo
-        smallint nivel_visto
-        smallint medalha_vista
-        timestamptz criado_em
-    }
     PROJETOS {
         uuid id PK
         uuid user_id FK
@@ -81,25 +69,13 @@ erDiagram
         text titulo "opcional"
         smallint ordem "0 a 19, única por projeto"
     }
-    EVENTOS_XP {
-        uuid id PK
-        uuid user_id FK
-        text tipo
-        text trilha "desenvolvedor ou produtividade"
-        uuid referencia_id "id do item; sobrevive à exclusão"
-        integer xp "maior que zero"
-        text nome_snapshot
-        text rank_snapshot
-        text_array stacks_snapshot "normalizadas"
-        timestamptz criado_em
-    }
 ```
 
 ## 2. Dicionário de dados
 
 ### Painel v2 (2.0) — o que a migration `painel_v2_gestao` acrescenta
 
-Migration só de **expansão** (ADR-0012): a v1.0.2 continua funcionando sobre o mesmo banco, porque a fase e o status andam juntos por trigger.
+Migration só de **expansão** (ADR-0012): a fase e o status da v1 andam juntos por trigger. O rollback para a v1 deixou de ser possível na 2.3 (ADR-0014).
 
 #### `clientes` — grão: 1 linha por Cliente
 | Coluna | Tipo | Regra |
@@ -137,22 +113,10 @@ Sem CPF, RG nem endereço (minimização, LGPD). **Privilégios:** `authenticate
 - `projetos_limite_fixados` e `atualizacoes_limite_fixados` → `conferir_limite_fixados()` (RN-21): com `pg_advisory_xact_lock` por usuário (dois pedidos ao mesmo tempo não passam juntos do limite), conta os fixados nas duas tabelas e recusa o 6º com o SQLSTATE próprio `GF001`.
 
 #### Função `salvar_missao_v5`
-Igual à `salvar_missao_v4`, **sem XP** e com `p_fase` (exigida no cadastro, ignorada na edição), `p_prioridade`, `p_prazo` e `p_cliente_id`. Em tipo sem parte técnica, descarta estilo, capacidades e arquitetura. `SECURITY INVOKER`, sob o RLS. Erros: os da v4 e `P0002` para cliente de outro usuário ou inexistente. A `salvar_missao_v4` continua no banco para a v1 até a Fase 3.
+Cria (`p_id` nulo) ou altera uma Missão com tipo, stacks ou ferramentas, tags e links, **numa transação** (ADR-0003). Recebe `p_fase` (exigida no cadastro, ignorada na edição), `p_prioridade`, `p_prazo` e `p_cliente_id`. Em tipo sem parte técnica, descarta estilo, capacidades e arquitetura. Insere stacks e tags novas (`on conflict do nothing`, mantendo a primeira grafia), substitui os vínculos e regrava os links com `ordem` 0, 1, …. `SECURITY INVOKER`, sob o RLS. Erros: `23505` nome repetido · `23514` campo fora da regra · `22023` arquitetura vazia, fase ausente ou quantidade fora do limite (stacks 1–20 em `dev` e 0–20 nos outros tipos, tags 0–10, links 0–20) · `P0002` Missão ou cliente inexistente ou de outro usuário.
 
 #### Grão do que a tela Hoje lê
 Um item por projeto **ou** tarefa aberta; a tela junta as duas listas em memória (`montarHoje`), sem JOIN que multiplique linhas. O limite de 5 fixados é uma soma das duas tabelas, nunca uma contagem depois de JOIN.
-
-### `personagem` — grão: 1 linha por usuário
-| Coluna | Tipo | Regra |
-|---|---|---|
-| `user_id` | `uuid` PK | = `auth.users.id`, `ON DELETE CASCADE` |
-| `classe` | `text` | `CHECK` nas 8 chaves de `requisitos.md` §6; nulo até a escolha (RF-17) |
-| `nivel_maximo` | `smallint` | 1–100; nunca diminui (medalhas permanentes, RN-08) |
-| `nivel_visto` | `smallint` | 1–100, padrão 1; último nível cuja cinemática já tocou (M5, RF-16). Só aumenta e não passa do `nivel_maximo`. Na migration, as linhas existentes começaram com o `nivel_maximo` (sem cinemática retroativa) |
-| `medalha_vista` | `smallint` | 0–10; última medalha cuja animação já tocou; acompanha o `nivel_visto` (`nivel_visto / 10`) |
-| `criado_em` | `timestamptz` | `default now()` |
-
-**Privilégios** (migration `criar_personagem`): `authenticated` lê a linha, cria só com `user_id` (o resto vem dos defaults) e altera só `classe` e `medalha_vista`. `nivel_maximo` fica fora do `UPDATE`: só a função `registrar_nivel_maximo` (M4, `SECURITY DEFINER`, `search_path` vazio, filtro `auth.uid()`) grava esse campo, e grava `greatest(atual, novo)`, então ninguém baixa o próprio nível pela API. Risco aceito, como o `p_xp` (ADR-0003): o dono pode subi-lo chamando a função. `nivel_visto` segue o mesmo desenho (M5): fica fora do `UPDATE` e só a `marcar_conquista_vista(p_nivel)` (`SECURITY DEFINER`, `search_path` vazio, filtro `auth.uid()`) o grava, com `greatest(atual, least(p_nivel, nivel_maximo))`, junto com a `medalha_vista`. Com `UPDATE` na coluna, o usuário também baixaria o valor e a cinemática repetiria. Não há `DELETE`: a linha sai com o usuário (`ON DELETE CASCADE`). `anon` não tem nenhum privilégio.
 
 ### `projetos` — grão: 1 linha por Projeto
 | Coluna | Tipo | Regra |
@@ -176,9 +140,7 @@ Um item por projeto **ou** tarefa aberta; a tela junta as duas listas em memóri
 
 **Privilégios** (migrations `criar_missoes` e `tipos_tags_links`): `authenticated` lê e apaga as próprias Missões e cria ou altera só `tipo`, `nome`, `descricao`, `arquitetura`, `estilo_arquitetural`, `capacidades` e `status`; `user_id` vem do default `auth.uid()`, nunca do cliente. `anon` não tem nenhum privilégio. Objetos novos no `public` nascem sem acesso (migration `revogar_exposicao_padrao`).
 
-O Rank do Projeto **não é coluna**: o domínio o deriva de `estilo_arquitetural`, `capacidades` e da contagem de stacks (RN-14), e só em `dev`. Guardá-lo criaria duas fontes da verdade.
-
-**Gravação:** `salvar_missao_v4` grava a Missão, as stacks (ou ferramentas), as tags, os links, os vínculos e, na criação, o XP de criação numa transação; na edição, **não altera o status**. A mudança de status (Quadro, RF-20, e ficha) passa pela `mudar_status_missao`, que altera só `status` e grava o XP de conclusão, e não mexe na "última edição" quando o status não muda. As trocas da `salvar_missao` pela v2, da v2 pela v3 e da v3 pela v4 foram feitas em dois deploys cada (expandir e depois contrair, `docs/operacao.md` §4); a v2 saiu na migration `contrair_tipos` e a v3 na `contrair_salvar_missao_v3`.
+**Gravação:** `salvar_missao_v5`; na edição, **não altera a fase**, que muda pelo Quadro e pelo detalhe. As trocas de versão da função foram feitas em dois deploys cada (expandir e depois contrair, `docs/operacao.md` §4).
 
 ### `stacks` — grão: 1 linha por stack distinta do usuário
 | Coluna | Tipo | Regra |
@@ -210,14 +172,11 @@ PK composta `(projeto_id, tag_id)`, as duas FKs com `ON DELETE CASCADE` e índic
 
 Os links não são alterados, só trocados inteiros pela função de gravação. O servidor nunca busca o endereço (sem risco de SSRF).
 
-### Função `salvar_missao_v4`
-Cria (`p_id` nulo) ou altera uma Missão com tipo, stacks ou ferramentas, tags e links, **numa transação** (ADR-0003). Em `geral`, descarta estilo, capacidades e arquitetura (RN-16). Insere stacks e tags novas (`on conflict do nothing`, mantendo a primeira grafia), substitui os vínculos e regrava os links com `ordem` 0, 1, …. Na edição, ignora `p_status`; no cadastro, o exige. Na criação, grava em `eventos_xp` o XP de `p_xp_criacao`, calculado pelo domínio (RN-06), na trilha do tipo; com `p_xp_criacao` nulo, não grava evento. `SECURITY INVOKER`: roda com a sessão de quem chama, sob o RLS. Erros: `23505` nome repetido · `23514` campo fora da regra · `22023` arquitetura vazia, status inicial ausente ou quantidade fora do limite (stacks 1–20 em `dev` e 0–20 em `geral`, tags 0–10, links 0–20) · `P0002` Missão inexistente ou de outro usuário.
-
 ### Função `renomear_tag`
 Renomeia uma tag do usuário (`p_id`) para `p_nome` (sem espaços nas pontas). Se o nome novo já é de outra tag do usuário (comparação da RN-05), devolve o conflito sem mudar nada; com `p_juntar`, **numa transação**, passa os vínculos para a tag existente (`on conflict do nothing` descarta o vínculo repetido), dá a ela a grafia digitada e exclui a tag renomeada (RN-19). Devolve uma linha `(resultado, projetos, destino)`: `resultado` é `renomeada`, `conflito` ou `juntada`; `projetos`, quantas Missões tinham a tag; `destino`, a grafia final (no conflito, a da tag existente). Trava as duas tags com `for update`. `SECURITY INVOKER`, sob o RLS. Erros: `P0002` tag inexistente ou de outro usuário · `23514` nome fora da regra (CHECK da tabela).
 
 ### Função `exportar_dados`
-Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personagem` (objeto ou nulo; o app aceita a falta dele e de `eventos_xp` desde a 2.2.2, para a Fase 3 poder apagá-los) e uma lista por tabela (`clientes` desde a 2.0, `projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`, `eventos_xp`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão. **2.0:** `versao_formato` 2 (`clientes` e as colunas novas; ADR-0012); o `formato` continua `gestor-projetos-rpg/export`, porque é contrato de dados, não marca. **2.1:** `versao_formato` 3 (`sinc_projetos`, `sinc_sessoes`, `sinc_agentes`, `sinc_registros`; ADR-0013). A chave de sincronia e os envios nunca saem.
+Devolve todos os dados do usuário logado num único `jsonb` (RF-14): uma lista por tabela (`clientes` desde a 2.0, `projetos`, `stacks`, `projeto_stacks`, `tags`, `projeto_tags`, `projeto_links`, `atualizacoes`), em ordem de criação. Cada linha sai inteira, menos `user_id` e `nome_normalizado` (gerada). Um valor só, e não uma consulta por tabela, porque a Data API corta cada consulta em `max_rows` (1.000), e porque um único comando lê uma foto consistente. `SECURITY INVOKER`, `search_path` vazio, executável só por `authenticated`; o filtro por `auth.uid()` repete o RLS. O pgTAP (`exportar_dados.test.sql`) prende as chaves de cada tabela: coluna nova muda o formato do arquivo (`versao_formato`) e precisa de decisão. **2.0:** `versao_formato` 2 (`clientes` e as colunas novas; ADR-0012); o `formato` continua `gestor-projetos-rpg/export`, porque é contrato de dados, não marca. **2.1:** `versao_formato` 3 (`sinc_projetos`, `sinc_sessoes`, `sinc_agentes`, `sinc_registros`; ADR-0013). **2.2.1:** 4 (`ordem` em `sinc_registros`). **2.3:** 5 (saem `personagem` e `eventos_xp`; ADR-0014). A chave de sincronia e os envios nunca saem.
 
 ### `atualizacoes` — grão: 1 linha por Atualização
 | Coluna | Tipo | Regra |
@@ -234,20 +193,6 @@ Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personage
 **Datas:** o trigger `registrar_datas_da_atualizacao` grava `concluido_em` ao entrar em Concluído (e o apaga ao sair) e `atualizado_em` em toda edição. Não há data de ingresso em Desenvolvimento: a trava de 24 h é só do Projeto.
 
 **Privilégios e RLS** (migration `criar_atualizacoes`): `authenticated` lê e apaga as próprias e cria ou altera só `projeto_id`, `titulo`, `descricao` e `status`. As políticas de `INSERT` e `UPDATE` também exigem que a Missão de `projeto_id` seja do usuário (RN-01): sem isso, alguém penduraria uma Atualização na Missão de outro. Índices: `(projeto_id, criado_em desc)` para o histórico e `(user_id, status, criado_em desc)` para a página geral.
-
-### `eventos_xp` — grão: 1 linha por evento de XP de um item
-| Coluna | Tipo | Regra |
-|---|---|---|
-| `tipo` | `text` | `criacao_projeto` · `criacao_atualizacao` · `conclusao_projeto` · `conclusao_atualizacao` |
-| `trilha` | `text` | `desenvolvedor` · `produtividade`, pelo tipo do Projeto no momento do evento; trocar o tipo depois não move o XP (RN-16, RN-18) |
-| `referencia_id` | `uuid` | id do Projeto ou Atualização. **Sem FK**: o evento precisa sobreviver à exclusão do item |
-| `xp` | `integer` | `CHECK (xp > 0)` |
-| `nome_snapshot` | `text` | nome do item no momento do evento (Registro de Projetos) |
-| `rank_snapshot` | `text` | Rank do Projeto na conclusão; nulo na trilha Produtividade e na criação |
-| `stacks_snapshot` | `text[]` | stacks ou ferramentas normalizadas, só na conclusão do Projeto (base da Maestria e do Domínio, função `maestria()`) |
-| — | | `UNIQUE (user_id, referencia_id, tipo)`: garante RN-06a no banco; o dono na chave impede que um usuário ocupe o par de outro |
-
-**Append-only** (ADR-0011): o RLS deixa o dono ler; inserir só para item próprio; apagar só o evento de criação de item já excluído. Não há `UPDATE`. As funções gravam o item e o evento numa transação, com o XP calculado no domínio (ADR-0003). A única remoção é a revogação do XP de criação (RN-06c), feita pelo trigger `revogar_xp_de_criacao` (`AFTER DELETE` em `projetos` e `atualizacoes`), que vale também na cascata. Índice `(user_id, trilha) include (xp)` para a soma do HUD.
 
 ### Sincronia (2.1) — fotografias enviadas pelo PC (ADR-0013, RF-35..40)
 | Tabela | Grão | Chave | Como muda |
@@ -272,17 +217,13 @@ Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personage
 
 | Consulta | Fonte | Atenção ao grão |
 |---|---|---|
-| XP total por trilha | `resumo_xp()`: `SUM(xp)` em `eventos_xp` do usuário, por `trilha` | Grão do evento: sem JOIN, sem risco de duplicação |
-| Nível, título, Rank do Aventureiro | XP total + domínio | Calculado, não armazenado (exceto `nivel_maximo`) |
-| Maestria e Domínio | `maestria()` (M5, `SECURITY INVOKER`, sob o RLS): `unnest` distinto de `stacks_snapshot` em eventos `conclusao_projeto`, agrupado por trilha e stack; nome exibido pelo `LEFT JOIN` com `stacks` (1:1 por `user_id` + `nome_normalizado`), ou a grafia do snapshot | Grão: trilha + stack. O XP de um Projeto é replicado para cada stack **por definição** (ver `gamificacao.md` §5). A soma entre stacks não é o XP total. O `distinct` impede que uma stack repetida no mesmo snapshot conte duas vezes |
-| Registro de Projetos | `eventos_xp` ordenado por `criado_em` | Usa os snapshots; continua legível após exclusões |
 | Export JSON (RF-14) | `exportar_dados()`: um `jsonb_agg` por tabela, sem JOIN entre elas | Grão de cada tabela preservado (1 linha = 1 item da lista); vínculos de stack, tag e link filtrados pelos Projetos do usuário |
 
 ## 5. Qualidade de dados (restrições no banco)
 
 | Dimensão | Garantia |
 |---|---|
-| Validade | `CHECK` em status, estilo arquitetural, capacidades, classe, tamanhos e `xp > 0` |
-| Unicidade | `UNIQUE` em nome normalizado de Projeto e stack; `UNIQUE (user_id, referencia_id, tipo)` no ledger |
+| Validade | `CHECK` em status, estilo arquitetural, capacidades, fase, prioridade e tamanhos |
+| Unicidade | `UNIQUE` em nome normalizado de Projeto e stack |
 | Completude | `NOT NULL` em todo campo obrigatório |
-| Consistência | `CHECK` de coerência entre `status` e `concluido_em`; função atômica para status + XP |
+| Consistência | `CHECK` de coerência entre `status` e `concluido_em`; fase e status coerentes por trigger |

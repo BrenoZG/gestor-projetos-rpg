@@ -6,6 +6,8 @@
 >
 > **2.2 (2026-12-28, equipe de agentes):** a tela Agentes ganha um boneco por agente, com objetivo e o que faz, e deixa de depender da sincronia para mostrar a equipe (RF-41). Origem: pedido do dono de 2026-12-28.
 >
+> **2.3 (2026-12-31, Painel v2 — Fase 3, Limpeza):** as tabelas e funções do jogo saem do banco (ADR-0014). O export (RF-14) deixa de trazer personagem e XP (`versao_formato` 5).
+>
 > **2.1 (2026-12-04, Painel v2 — Fase 2, Sincronia):** o PC envia ao Painel, por uma chave pessoal (ADR-0013), o estado de cada projeto, as sessões do Claude Code, os agentes e as linhas de decisões e histórico (RF-35 a RF-40). RNF-01 ganha a exceção da rota `/api/sincronizar`, que autentica pela chave. Os RF-24 a RF-28 da proposta de sincronia viraram RF-35 a RF-39 (os números já eram de tags e tipos); RF-40 é a ampliação C9 do centro. Origem: mandato da Fase 2 (2026-12-01) e respostas do dono de 2026-12-04.
 >
 > **2.0 (2026-12-03, Painel v2 — Fase 1):** o Gestor de Projetos vira **Painel de Trabalho e Gestão** (ADR-0012). A interface deixa de ter jogo: **saem** XP, níveis, medalhas, Rank do Projeto e do Aventureiro, Classes, Maestria e Domínio, a Ficha, o atalho `C`, a cinemática e a Janela do Sistema (RF-12, RF-15 a RF-19, RN-06 a RN-14 e RN-18 ficam **retirados**; as tabelas continuam no banco até a Fase 3, sem uso pela interface). **Entram** as fases do projeto (RF-30, RN-20), prioridade e prazo em projetos e tarefas (RF-31), quatro tipos (RF-23 revisto), clientes (RF-32, RN-22) e a tela Hoje como início (RF-33, RF-34, RN-21, RN-23). Na interface, Missão é **Projeto** e Atualização é **Tarefa**; no código e no banco os nomes não mudam. O Quadro (RF-20) e a Lista (RF-22) passam a ser por fase, e o filtro por Rank (RF-21) vira filtro por prioridade. RNF-03: a rolagem horizontal é permitida só dentro do Quadro e da Lista (conteúdo em duas dimensões); a página nunca rola na horizontal. RNF-02 sobe para WCAG 2.2 AA. Origem: proposta do Painel v2 aprovada pelo dono em 2026-12-01.
@@ -369,18 +371,18 @@ Cenário: trocar o tipo não move o XP
 
 ```gherkin
 Cenário: o arquivo traz todos os dados do usuário e só os dele
-  Dado um usuário logado com Projetos, Atualizações, tags, links e XP
+  Dado um usuário logado com Projetos, Atualizações, tags e links
   E outro usuário com dados próprios
-  Quando ele aciona "Baixar JSON" na Ficha
-  Então recebe o arquivo "gestor-projetos-AAAA-MM-DD.json", com a data de São Paulo
-  E o arquivo é JSON válido, com o formato "gestor-projetos-rpg/export" na versão 1
+  Quando ele aciona "Baixar JSON" em Configurações
+  Então recebe o arquivo "painel-trabalho-gestao-AAAA-MM-DD.json", com a data de São Paulo
+  E o arquivo é JSON válido, com o formato "gestor-projetos-rpg/export" na versão 5
   E traz todas as linhas dele de cada tabela, e nenhuma do outro usuário
   E não traz e-mail, login do GitHub nem o id da conta
 
-Cenário: o histórico de XP vem inteiro, mesmo grande
-  Dado um usuário com 1.500 eventos de XP
+Cenário: tabela grande vem inteira
+  Dado um usuário com 1.500 registros de sincronia
   Quando ele exporta os dados
-  Então o arquivo traz os 1.500 eventos
+  Então o arquivo traz os 1.500 registros
 
 Cenário: sem sessão não há dados
   Dado um visitante sem sessão
@@ -396,7 +398,7 @@ Cenário: falha ao gerar
 
 ## 9. Fora de escopo
 
-**Na 2.0:** sincronia com as sessões de trabalho locais (Fase 2) · apagar as tabelas do jogo (Fase 3) · mais de um contato por Cliente · documentos do Cliente (CPF, CNPJ, endereço) · tema claro.
+**Na 2.0:** sincronia com as sessões de trabalho locais (Fase 2) · mais de um contato por Cliente · documentos do Cliente (CPF, CNPJ, endereço) · tema claro.
 
 **Na v1:**
 
@@ -423,7 +425,7 @@ Nenhuma no fechamento da baseline 1.0.
 | RNF-07 (keepalive) | M1b | Crons na Vercel + log de execução |
 | RN-14, campos do Projeto (estilo, capacidades, arquitetura obrigatória) | M1c | Unitário (domínio e validação) + pgTAP (CHECKs e `salvar_missao_v4`) + E2E |
 | RF-20, RF-21, RF-22 | M1c | Unitário (filtros) + E2E (mouse, toque emulado, teclado, falha do servidor, URL e axe) |
-| RF-14, RNF-07 (export) | M6 | pgTAP (`exportar_dados`: isolamento, `anon`, 1.500 eventos) + unitário (envelope, nome do arquivo, rota) + E2E (download, conteúdo, falha, teclado, 360 px, axe) |
+| RF-14, RNF-07 (export) | M6 | pgTAP (`exportar_dados`: isolamento, `anon`, 1.500 registros) + unitário (envelope, nome do arquivo, rota) + E2E (download, conteúdo, falha, teclado, 360 px, axe) |
 | RF-30, RF-31, RF-23 (4 tipos), RN-20 | 2.0 | pgTAP (`painel_v2.test.sql`: trigger fase ↔ status, `salvar_missao_v5`) + unitário (domínio, validação, dados, filtros) + E2E |
 | RF-32, RN-22 | 2.0 | pgTAP (RLS e grants de `clientes`, `on delete set null`) + unitário (validação, máscara) + E2E |
 | RF-33, RF-34, RN-21, RN-23 | 2.0 | pgTAP (limite GF001, soltar ao concluir) + unitário (`montarHoje`, `ultimaMudanca`, `carregarHoje`) + E2E |
