@@ -32,6 +32,7 @@ Para publicar de novo sem um commit novo (por exemplo, depois de trocar uma vari
 | Falha no build | Nada foi publicado; banco intocado | Corrija e faça outro merge |
 | Falha nas migrations | App antigo no ar; a migration que falhou não foi registrada | Leia o log do passo, corrija a migration num PR novo |
 | Export JSON falha na Ficha | Nada; a falha é do pedido | Procure `exportacao_falhou` (código do banco) ou `exportacao_perto_do_limite` nos logs da Vercel. Acima de 4,5 MB a Vercel devolve 413: o export precisa mudar (ex.: streaming ou arquivo sem indentação) |
+| Hoje avisa que a sincronia passou de 24 h | Nada; o envio parte do PC | Siga a [§8](#8-sincronia-do-pc) |
 | Falha no smoke test | Rollback automático para o deploy anterior | Investigue com `curl -i $APP_URL/api/saude` e os logs da Vercel; o app voltou, mas **as migrations novas continuam aplicadas** |
 
 **Rollback manual** (a versão nova está no ar, mas com defeito):
@@ -92,3 +93,16 @@ curl.exe -s "$u/api/saude"                                     # {"status":"ok"}
 curl.exe -sI "$u/" | Select-String "HTTP|location"               # 307 → /entrar, sem sessão
 curl.exe -sI "$u/entrar" | Select-String "content-security"      # nonce novo a cada chamada, sem unsafe-inline em script-src
 ```
+
+## 8. Sincronia do PC
+O script de envio fica fora deste repositório, no PC do dono, e chama `POST /api/sincronizar` com a chave pessoal (ADR-0013). A última hora aceita aparece em Hoje e em Configurações.
+
+| O PC recebe | Causa | O que fazer |
+|---|---|---|
+| Erro de rede | Sem internet, ou o app fora do ar | Confira `/api/saude`; o próximo envio manda o estado completo de novo |
+| 401 | Chave revogada, trocada ou mal copiada | Gere outra em Configurações → Sincronia e troque na configuração do script no PC |
+| 429 | Mais de 30 envios em uma hora | Espere a hora virar; procure o que está enviando em repetição |
+| 500 | O banco falhou | Procure `sincronia_falhou` nos logs da Vercel |
+| 400 ou 413 | Lote fora do formato, ou acima de 256 KB | Veja `src/dominio/sincronia/lote.ts`: o script e o app divergiram |
+
+**Trocar a chave:** gerar uma nova revoga a anterior na hora. Na suspeita de vazamento, revogue primeiro e gere depois.

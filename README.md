@@ -2,16 +2,17 @@
 
 Painel administrativo para tocar todo o trabalho num lugar só: projetos de software, conteúdo e serviços para clientes, cada um na sua fase, com prioridade, prazo, cliente e uma tela **Hoje** que mostra o que pede atenção agora.
 
-> **Status:** 2.0 — Fase 1 do Painel v2 ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/gestor-projetos-rpg/releases).
+> **Status:** 2.2 — Fase 2 do Painel v2, com a sincronia do PC ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md), [ADR-0013](docs/adr/0013-chave-de-sincronia.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/gestor-projetos-rpg/releases).
 
 ## O que faz
 
-- **Hoje (tela inicial):** até 5 itens fixados como foco do dia, os atrasados, os que vencem em até 3 dias e os projetos parados há 14 dias ou mais (fuso de São Paulo).
+- **Hoje (tela inicial):** até 5 itens fixados como foco do dia, os atrasados, os que vencem em até 3 dias e os projetos sem mudança, no painel ou no PC, há 14 dias ou mais (fuso de São Paulo).
 - **Projetos:** de quatro tipos — Software (com parte técnica: arquitetura em Markdown, estilo, capacidades e stacks), Conteúdo, Serviço para cliente e Geral. Cada um tem fase (Ideia → Desenho → Desenvolvimento → Pronto → Em produção, além de Pausado e Encerrado), prioridade (Alta, Média, Baixa), prazo opcional e cliente opcional.
 - **Quadro e Lista:** colunas por fase, movidas arrastando (mouse ou dedo) ou pelo botão "Mover"; filtros por texto, stack e prioridade, guardados na URL; indicadores de em andamento, em produção, atrasados e pausados.
 - **Tarefas:** registradas em cada Projeto, com status (Backlog → Desenvolvimento → Concluído), prioridade e prazo; a página Tarefas reúne todas, com filtros.
 - **Clientes:** nome, empresa, um contato e observações, com o contato mascarado nas listas e os projetos de cada cliente. Sem CPF nem endereço (minimização de dados pessoais).
 - **Tags e links:** tags criadas por você (renomeie, junte as repetidas ou exclua as sem uso) e links de referência que abrem numa aba nova; o servidor nunca abre os links.
+- **Sincronia com o PC:** por uma chave pessoal gerada em Configurações, o PC envia o estado de cada projeto (`Mapa/`, branch, PRs, CI), as sessões de trabalho e os agentes; as telas Agentes e Sessões e o detalhe do Projeto mostram esses dados, e Hoje avisa quando o último envio passou de 24 h.
 - **Exportar:** todos os seus dados num arquivo JSON, em Configurações.
 
 Regras completas em [`docs/requisitos.md`](docs/requisitos.md).
