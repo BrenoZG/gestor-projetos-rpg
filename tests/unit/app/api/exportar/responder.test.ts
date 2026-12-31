@@ -7,7 +7,6 @@ type Cliente = Parameters<typeof responderExport>[0];
 const AGORA = new Date('2026-10-31T23:30:00.000Z');
 
 const DADOS = {
-  personagem: { classe: 'guerreiro_backend' },
   clientes: [{ id: 'c1', nome: 'Loja da Ana', contato: 'ana@loja.example' }],
   projetos: [{ id: 'p1', nome: 'Projeto secreto' }],
   stacks: [],
@@ -16,7 +15,6 @@ const DADOS = {
   projeto_tags: [],
   projeto_links: [],
   atualizacoes: [{ id: 'a1' }, { id: 'a2' }],
-  eventos_xp: [],
   sinc_projetos: [],
   sinc_sessoes: [],
   sinc_agentes: [],
@@ -55,7 +53,7 @@ describe('responderExport', () => {
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
     expect(await resposta.json()).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 4,
+      versao_formato: 5,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
@@ -75,7 +73,6 @@ describe('responderExport', () => {
       clientes: 1,
       projetos: 1,
       atualizacoes: 2,
-      eventos_xp: 0,
       sinc_projetos: 0,
       sinc_sessoes: 0,
       sinc_agentes: 0,
