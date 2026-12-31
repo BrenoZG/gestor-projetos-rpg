@@ -10,8 +10,10 @@ const FORMATO_EXPORT = 'gestor-projetos-rpg/export';
  * 2 = Painel v2 (ADR-0012): `clientes` e as colunas de fase, prioridade, prazo e foco.
  * 3 = Sincronia (ADR-0013): as fotografias `sinc_*`; a chave de sincronia nunca sai.
  * 4 = `sinc_registros` ganha `ordem`, a posição de chegada da linha.
+ * 5 = saem `personagem` e `eventos_xp` (Fase 3). Enquanto o banco os tiver, o arquivo é 4.
  */
-const VERSAO_FORMATO_EXPORT = 4;
+const VERSAO_COM_JOGO = 4;
+const VERSAO_SEM_JOGO = 5;
 
 /** Tabelas que saem como lista e estão sempre no arquivo. */
 export const TABELAS_EM_LISTA = [
@@ -41,7 +43,7 @@ export type DadosExportados = DadosDoJogo & Record<TabelaEmLista, readonly Regis
 
 export type ArquivoExport = {
   formato: typeof FORMATO_EXPORT;
-  versao_formato: typeof VERSAO_FORMATO_EXPORT;
+  versao_formato: typeof VERSAO_COM_JOGO | typeof VERSAO_SEM_JOGO;
   exportado_em: string;
   dados: DadosExportados;
 };
@@ -64,7 +66,7 @@ const FORMATO_DIA = new Intl.DateTimeFormat('en-CA', {
 export function montarArquivoExport(dados: DadosExportados, agora: Date): ArquivoExport {
   return {
     formato: FORMATO_EXPORT,
-    versao_formato: VERSAO_FORMATO_EXPORT,
+    versao_formato: dados.eventos_xp ? VERSAO_COM_JOGO : VERSAO_SEM_JOGO,
     exportado_em: agora.toISOString(),
     dados,
   };
@@ -124,11 +126,13 @@ export function resumoDoArquivo(texto: string): ResumoDoArquivo | null {
  * Quantas linhas cada tabela trouxe: vai para o log e para o aviso de sucesso.
  *
  * @param dados - Dados exportados.
- * @returns Contagem por tabela em lista.
+ * @returns Contagem por tabela em lista, com `eventos_xp` só quando ele foi no arquivo.
  */
-export function contarRegistros(dados: DadosExportados): Record<TabelaEmLista, number> {
-  return Object.fromEntries(TABELAS_EM_LISTA.map((tabela) => [tabela, dados[tabela].length])) as Record<
-    TabelaEmLista,
-    number
-  >;
+export function contarRegistros(
+  dados: DadosExportados,
+): Record<TabelaEmLista, number> & { eventos_xp?: number } {
+  const contagem = Object.fromEntries(
+    TABELAS_EM_LISTA.map((tabela) => [tabela, dados[tabela].length]),
+  ) as Record<TabelaEmLista, number>;
+  return dados.eventos_xp ? { ...contagem, eventos_xp: dados.eventos_xp.length } : contagem;
 }

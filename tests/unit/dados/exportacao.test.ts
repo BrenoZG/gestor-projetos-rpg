@@ -45,6 +45,17 @@ describe('obterDadosExportados', () => {
     await expect(obterDadosExportados(cliente)).resolves.toEqual(semJogo);
   });
 
+  it.each(['personagem', 'eventos_xp'])(
+    'recusa o banco que devolve o jogo pela metade (sem %s)',
+    async (chave) => {
+      const pelaMetade = Object.fromEntries(
+        Object.entries(DADOS_DO_BANCO).filter(([nome]) => nome !== chave),
+      );
+      const { cliente } = clienteFalso({ data: pelaMetade, error: null });
+      await expect(obterDadosExportados(cliente)).rejects.toMatchObject({ codigo: 'formato-inesperado' });
+    },
+  );
+
   it('recusa dado do jogo fora do formato', async () => {
     const { cliente } = clienteFalso({ data: { ...DADOS_DO_BANCO, eventos_xp: 'x' }, error: null });
     await expect(obterDadosExportados(cliente)).rejects.toMatchObject({ codigo: 'formato-inesperado' });

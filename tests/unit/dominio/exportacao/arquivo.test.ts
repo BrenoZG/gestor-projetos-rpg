@@ -36,6 +36,12 @@ describe('montarArquivoExport', () => {
       dados: DADOS,
     });
   });
+
+  it('sobe para a versão 5 quando o banco não tem mais as tabelas do jogo', () => {
+    const { personagem: _p, eventos_xp: _e, ...semJogo } = DADOS;
+    expect(montarArquivoExport(semJogo, new Date()).versao_formato).toBe(5);
+    expect(contarRegistros(semJogo)).not.toHaveProperty('eventos_xp');
+  });
 });
 
 describe('nomeDoArquivoExport', () => {
@@ -89,6 +95,7 @@ describe('contarRegistros', () => {
       projeto_tags: 0,
       projeto_links: 0,
       atualizacoes: 3,
+      eventos_xp: 1,
       sinc_projetos: 1,
       sinc_sessoes: 0,
       sinc_agentes: 0,
