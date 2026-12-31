@@ -31,7 +31,7 @@ describe('montarArquivoExport', () => {
     const agora = new Date('2026-10-31T23:30:00.000Z');
     expect(montarArquivoExport(DADOS, agora)).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 3,
+      versao_formato: 4,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });

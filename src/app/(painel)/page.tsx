@@ -139,7 +139,7 @@ async function ConteudoHoje() {
       <Secao
         id="hoje-parados"
         titulo="Parados"
-        explicacao={`Projetos em andamento sem mudança há ${DIAS_PARADO} dias ou mais.`}
+        explicacao={`Projetos em andamento sem mudança, no painel ou no PC, há ${DIAS_PARADO} dias ou mais.`}
         itens={parados}
         vazio="Nenhum projeto parado."
       />

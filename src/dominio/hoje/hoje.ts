@@ -10,7 +10,7 @@ const FUSO = 'America/Sao_Paulo';
 export const DIAS_VENCENDO = 3;
 /** Máximo de itens fixados em Hoje, somando projetos e tarefas (o banco também confere). */
 export const LIMITE_FIXADOS = 5;
-/** Projeto em Desenho ou Desenvolvimento sem edição há este tanto de dias está parado. */
+/** Projeto em Desenho ou Desenvolvimento sem mudança (painel ou Mapa) há este tanto de dias está parado. */
 export const DIAS_PARADO = 14;
 const MS_POR_DIA = 24 * 60 * 60 * 1000;
 const FASES_EM_ANDAMENTO: ReadonlySet<FaseProjeto> = new Set(['desenho', 'desenvolvimento']);
@@ -39,7 +39,7 @@ export type ItemDeHoje = {
   concluido: boolean;
   /** Só em projetos. */
   fase: FaseProjeto | null;
-  /** ISO 8601 da última edição. */
+  /** ISO 8601 da última mudança; em projetos, ver `ultimaMudanca`. */
   atualizadoEm: string;
 };
 
@@ -71,6 +71,22 @@ export function somarDias(data: string, dias: number): string {
   const instante = new Date(`${data}T00:00:00Z`);
   instante.setUTCDate(instante.getUTCDate() + dias);
   return instante.toISOString().slice(0, 10);
+}
+
+/**
+ * Última mudança de um projeto (RN-23): a edição no painel ou o dia em que o
+ * `Mapa/` foi atualizado no PC, o que for mais novo. A sincronia nunca edita o
+ * projeto (D11); sem o Mapa, um projeto tocado só no PC pareceria parado.
+ *
+ * @param atualizadoEm - ISO 8601 da última edição no painel.
+ * @param mapaAtualizado - Data `AAAA-MM-DD` do Mapa, ou `undefined` sem sincronia.
+ * @returns ISO 8601 em UTC. O dia do Mapa conta desde a meia-noite de São Paulo.
+ */
+export function ultimaMudanca(atualizadoEm: string, mapaAtualizado: string | undefined): string {
+  const edicao = new Date(atualizadoEm);
+  if (mapaAtualizado === undefined) return edicao.toISOString();
+  const mapa = new Date(`${mapaAtualizado}T00:00:00-03:00`);
+  return (mapa > edicao ? mapa : edicao).toISOString();
 }
 
 function porPrioridadeEPrazo(a: ItemDeHoje, b: ItemDeHoje): number {

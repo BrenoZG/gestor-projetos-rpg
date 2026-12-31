@@ -2,7 +2,7 @@
 -- (ADR-0013; RF-35, RF-36, RF-40). A e B são usuários fictícios; as chaves de teste
 -- são sequências fixas sem valor real (o repositório é público).
 begin;
-select plan(31);
+select plan(33);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-8000-00000000000a'),
@@ -132,6 +132,21 @@ select is((select count(*)::int from public.sinc_agentes where user_id = '000000
   1, 'parte ausente do lote (agentes) não muda');
 select is((select count(*)::int from public.projetos where user_id = '00000000-0000-4000-8000-00000000000a'),
   1, 'a sincronia nunca apaga um projeto');
+
+-- Linhas do mesmo dia num lote só: `ordem` devolve a do fim do arquivo primeiro (RF-40).
+create temporary table lote_ordem as select jsonb_build_object('registros', (
+  select jsonb_agg(jsonb_build_object('pasta', 'Ordem', 'tipo', 'historico', 'data', '2026-12-05',
+    'texto', '2026-12-05 | linha ' || n) order by n)
+  from generate_series(1, 5) as n)) as lote;
+grant select on lote_ordem to anon;
+set local role anon;
+select is(public.receber_sincronia('pts_' || repeat('a', 43), (select lote from lote_ordem)), 'ok',
+  'lote com cinco linhas do mesmo dia é aceito');
+reset role;
+select is(
+  (select array_agg(right(texto, 1) order by data desc, ordem desc) from public.sinc_registros
+   where user_id = '00000000-0000-4000-8000-00000000000a' and pasta = 'Ordem'),
+  array['5', '4', '3', '2', '1'], 'no mesmo dia, a última linha do arquivo vem primeiro');
 
 -- Limite de 30 envios por hora (a chave de B já tem 30 no relógio).
 insert into public.sinc_envios (chave_id)

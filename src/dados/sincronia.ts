@@ -192,7 +192,8 @@ export async function lerFotografiaDoProjeto(
     .select('tipo, data, texto')
     .eq('pasta', data.pasta)
     .order('data', { ascending: false })
-    .order('recebido_em', { ascending: false })
+    // O lote chega na ordem do arquivo e recebe a mesma hora: só `ordem` desempata o dia.
+    .order('ordem', { ascending: false })
     .limit(REGISTROS_NO_DETALHE)
     .returns<RegistroDoProjeto[]>();
   if (erroRegistros) throw new ErroDeSincronia('listar_registros', erroRegistros.code);
@@ -211,4 +212,29 @@ export async function lerFotografiaDoProjeto(
     },
     registros,
   };
+}
+
+type LinhaDataDoMapa = { projeto_id: string; mapa_atualizado: string };
+
+/**
+ * Data do `Mapa/` mais recente de cada projeto ligado a uma pasta do PC (RN-23).
+ *
+ * @returns Id do projeto → data `AAAA-MM-DD`. Projeto sem pasta ou sem data fica de fora.
+ * @throws {ErroDeSincronia} Se o banco falhar.
+ */
+export async function lerDatasDoMapa(supabase: ClienteSupabase): Promise<Map<string, string>> {
+  const { data, error } = await supabase
+    .from('sinc_projetos')
+    .select('projeto_id, mapa_atualizado')
+    .not('projeto_id', 'is', null)
+    .not('mapa_atualizado', 'is', null)
+    .returns<LinhaDataDoMapa[]>();
+  if (error) throw new ErroDeSincronia('ler_datas_do_mapa', error.code);
+
+  const datas = new Map<string, string>();
+  for (const { projeto_id: id, mapa_atualizado: dia } of data) {
+    const anterior = datas.get(id);
+    if (anterior === undefined || dia > anterior) datas.set(id, dia);
+  }
+  return datas;
 }
