@@ -1,6 +1,8 @@
 # Especificação de Requisitos — Painel de Trabalho e Gestão
 
-> Versão 2.2 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+> Versão 2.2.1 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+>
+> **2.2.1 (2026-12-31, correções da auditoria):** a lista de parados passa a contar o `Mapa/` atualizado no PC, que a sincronia já envia (RN-23), e as linhas do mesmo dia no detalhe do Projeto seguem a ordem do arquivo, a mais nova primeiro (RF-40).
 >
 > **2.2 (2026-12-28, equipe de agentes):** a tela Agentes ganha um boneco por agente, com objetivo e o que faz, e deixa de depender da sincronia para mostrar a equipe (RF-41). Origem: pedido do dono de 2026-12-28.
 >
@@ -132,7 +134,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RF-37 | O lado do PC não deve enviar nenhum dado de pasta com `CONFIDENCIALIDADE.md` ou `_NAO_VERSIONAR`, em projetos, sessões ou registros. | Must |
 | RF-38 | O sistema deve exibir no topo da Hoje há quanto tempo foi a última sincronia e, quando passar de 24 h, um aviso com texto e ícone anunciado em `role="status"`. | Must |
 | RF-39 | O sistema deve listar os agentes com modelo e esforço, e as sessões com duração e custo somados por projeto e por mês (fuso America/Sao_Paulo). | Must |
-| RF-40 | O sistema deve receber as linhas de `decisoes.md` e `historico.md` de cada projeto, uma a uma e de forma incremental, e mostrá-las no detalhe do Projeto; linha com padrão de segredo não sobe. | Should |
+| RF-40 | O sistema deve receber as linhas de `decisoes.md` e `historico.md` de cada projeto, uma a uma e de forma incremental, e mostrá-las no detalhe do Projeto, do dia mais novo para o mais velho e, no mesmo dia, da última linha do arquivo para a primeira; linha com padrão de segredo não sobe. | Should |
 | RF-41 | O sistema deve mostrar cada agente com um boneco, o objetivo e o que faz, mesmo sem sincronia: primeiro os prontos, depois os enviados pelo PC sem desenho próprio (boneco neutro) e, por último, os futuros com a etiqueta "Em estudo". | Should |
 
 ## 5. Regras de negócio
@@ -160,7 +162,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 | RN-20 | A fase e o status de um Projeto andam juntos (compatibilidade com a v1): Ideia, Desenho e Pausado → Backlog; Desenvolvimento → Desenvolvimento; Pronto, Em produção e Encerrado → Concluído. Mudar só o status leva à fase Ideia, Desenvolvimento ou Pronto. Cada mudança de fase grava a data. |
 | RN-21 | No máximo 5 itens fixados em Hoje por usuário, somando Projetos e Tarefas; o 6º é recusado com aviso. Projeto que vai para Pronto, Em produção ou Encerrado e Tarefa concluída saem do foco sozinhos (e não podem ser fixados). |
 | RN-22 | Cliente guarda o mínimo para tocar um trabalho (sem CPF, RG nem endereço). O contato aparece mascarado nas listas (`a***@dominio`, `•••• 1234`) e inteiro só no detalhe; nunca vai para log. Excluir um Cliente deixa os Projetos dele sem cliente. |
-| RN-23 | Na tela Hoje, "hoje" é o dia de São Paulo. Atrasado: prazo antes de hoje. Vencendo: prazo de hoje até 3 dias depois. Parado: Projeto em Desenho ou Desenvolvimento sem edição há 14 dias ou mais. Itens concluídos não aparecem; um item fixado aparece só em "Foco do dia". |
+| RN-23 | Na tela Hoje, "hoje" é o dia de São Paulo. Atrasado: prazo antes de hoje. Vencendo: prazo de hoje até 3 dias depois. Parado: Projeto em Desenho ou Desenvolvimento sem mudança há 14 dias ou mais; a última mudança é a edição no painel ou a data do `Mapa/` enviada pela sincronia, a que for mais nova. Itens concluídos não aparecem; um item fixado aparece só em "Foco do dia". |
 | RN-19 | Renomear uma tag para um nome que já é de outra tag do usuário (comparação da RN-05) **junta** as duas, depois de uma confirmação que mostra quantos Projetos serão movidos: os Projetos passam para a tag existente, que fica com a grafia digitada; um Projeto que tinha as duas fica com uma só; a tag renomeada deixa de existir. A junção não pode ser desfeita. Trocar só maiúsculas e minúsculas renomeia a mesma tag. |
 
 ## 6. Classes
@@ -424,9 +426,9 @@ Nenhuma no fechamento da baseline 1.0.
 | RF-14, RNF-07 (export) | M6 | pgTAP (`exportar_dados`: isolamento, `anon`, 1.500 eventos) + unitário (envelope, nome do arquivo, rota) + E2E (download, conteúdo, falha, teclado, 360 px, axe) |
 | RF-30, RF-31, RF-23 (4 tipos), RN-20 | 2.0 | pgTAP (`painel_v2.test.sql`: trigger fase ↔ status, `salvar_missao_v5`) + unitário (domínio, validação, dados, filtros) + E2E |
 | RF-32, RN-22 | 2.0 | pgTAP (RLS e grants de `clientes`, `on delete set null`) + unitário (validação, máscara) + E2E |
-| RF-33, RF-34, RN-21, RN-23 | 2.0 | pgTAP (limite GF001, soltar ao concluir) + unitário (`montarHoje`) + E2E |
+| RF-33, RF-34, RN-21, RN-23 | 2.0 | pgTAP (limite GF001, soltar ao concluir) + unitário (`montarHoje`, `ultimaMudanca`, `carregarHoje`) + E2E |
 | RF-35, RF-36, RNF-01 (chave) | 2.1 | pgTAP (`sincronia.test.sql`: chave errada, revogada, de outro usuário, 31º envio, lote fora do formato, idempotência, campos do dono intactos) + unitário (rota: tamanho, chave, Zod, mapeamento de respostas) + E2E (gerar e revogar) |
-| RF-37, RF-40 | 2.1 | pytest no DevNine Agent (`test_sincronizar.py`: pasta marcada fora de projetos, sessões e registros; linha com segredo fora; CA-9) |
+| RF-37, RF-40 | 2.1 | pytest no DevNine Agent (`test_sincronizar.py`: pasta marcada fora de projetos, sessões e registros; linha com segredo fora; CA-9) + pgTAP e unitário (ordem das linhas do mesmo dia) |
 | RF-38, RF-39 | 2.1 | Unitário (aviso 23 h × 25 h; soma 60 min e US$ 6 em novembro) + E2E (Agentes, Sessões, aviso, axe, 360 px) |
 | RF-41 | 2.2 | Unitário (`equipe.test.ts`: ordem, junção, neutro, em estudo; `filhote-agente.test.ts`: desenho próprio, sem estilo inline) + E2E (Agentes sem e com sincronia, axe, 360 px) |
 | RNF-01..06 | Todos | CI + revisão |

@@ -15,11 +15,13 @@ flowchart LR
     supa[(Supabase<br/>Auth + Postgres)]
     gh[GitHub<br/>OAuth]
     cron[Vercel Cron]
+    pc[PC do dono<br/>script de sincronia]
 
     usuario -- usa pelo navegador --> app
     app -- login OAuth --> gh
     app -- sessão e dados com RLS --> supa
     cron -- keepalive diário --> app
+    pc -- fotografias, com chave pessoal --> app
 ```
 
 ## 3. Contêineres e camadas (C4 nível 2)
@@ -81,7 +83,25 @@ O `WHERE fase <> nova` (`.neq` em `mudarColuna`) torna a ação **idempotente**:
 
 Criar e editar Projeto passam por uma função SQL (`salvar_missao_v5`), porque o cliente Supabase não abre transação: o projeto, suas stacks, tags e links são gravados juntos ou nada é gravado (ADR-0003).
 
-### 4.3 Histórico: XP na v1
+### 4.3 Receber a sincronia do PC (2.1, ADR-0013)
+
+```mermaid
+sequenceDiagram
+    participant PC as PC do dono
+    participant R as POST /api/sincronizar
+    participant DB as Postgres
+
+    PC->>R: Lote JSON + chave (Authorization: Bearer)
+    R->>R: Tamanho (256 KB), formato da chave e do lote (Zod)
+    R->>DB: receber_sincronia(chave, lote)
+    Note over DB: Confere o hash da chave, o limite de 30 envios/h<br/>e grava tudo ou nada
+    DB-->>R: ok, nao-autorizado, excesso, lote-invalido ou lote-grande
+    R-->>PC: status HTTP, sem detalhe do erro
+```
+
+O envio parte sempre do PC: o app não acessa a máquina do dono. A sincronia nunca altera os campos que o dono edita (D11), nem a data de edição do projeto. Por isso a tela Hoje compara essa data com a do `Mapa/` (`ultimaMudanca`, RN-23) antes de chamar um projeto de parado; se a leitura da sincronia falhar, a tela segue só com as edições do painel.
+
+### 4.4 Histórico: XP na v1
 
 Até a 1.x, concluir um Projeto passava por `mudar_status_missao` e gravava XP num ledger (`eventos_xp`), com trava de 24 h, Rank e cinemática de nível (ADR-0003, ADR-0011, [`gamificacao.md`](gamificacao.md)). Na 2.0 a interface não chama mais essas funções; elas e as tabelas ficam no banco até a Fase 3, só para o rollback.
 
