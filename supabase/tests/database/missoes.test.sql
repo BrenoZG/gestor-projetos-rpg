@@ -1,5 +1,5 @@
 -- Testes de segurança e integridade das Missões (pgTAP): tabelas projetos,
--- stacks e projeto_stacks, trigger de datas (RN-02) e função salvar_missao_v4.
+-- stacks e projeto_stacks, trigger de datas (RN-02) e função salvar_missao_v5.
 -- Usuários fictícios: A é o dono testado, B é o "outro usuário".
 begin;
 select plan(37);
@@ -40,8 +40,8 @@ select ok(
 -- filtra pelo user_id, para o teste não colidir com dados que já estão no banco.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}', true);
-select public.salvar_missao_v4(null, 'dev', 'Missão de B', 'Descrição de B', 'Arquitetura.', 'monolito', '{}', 'backlog',
-                               array['Python'], '{}', '[]', null);
+select public.salvar_missao_v5(null, 'dev', 'Missão de B', 'Descrição de B', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+                               array['Python'], '{}', '[]');
 reset role;
 select set_config('teste.id_b', (select id::text from public.projetos where nome = 'Missão de B' and user_id = '00000000-0000-4000-8000-00000000000b'), true);
 select set_config('teste.stack_b', (select id::text from public.stacks where nome = 'Python' and user_id = '00000000-0000-4000-8000-00000000000b'), true);
@@ -51,8 +51,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
 
 select isnt(
-  public.salvar_missao_v4(null, 'dev', 'Gestor', 'Gestor de projetos', 'Arquitetura.', 'monolito', '{}', 'backlog',
-                          array['Next.js', ' next.js ', 'Supabase'], '{}', '[]', null),
+  public.salvar_missao_v5(null, 'dev', 'Gestor', 'Gestor de projetos', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+                          array['Next.js', ' next.js ', 'Supabase'], '{}', '[]'),
   null,
   'A cadastra uma Missão e recebe o id'
 );
@@ -72,8 +72,8 @@ select is(
   'a Missão fica ligada às 2 stacks distintas'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', '  GESTOR ', 'Outra', 'Arquitetura.', 'monolito', '{}', 'backlog',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', '  GESTOR ', 'Outra', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '23505',
   null,
   'nome repetido, sem diferenciar maiúscula e espaços nas pontas, é recusado'
@@ -89,8 +89,8 @@ select is_empty(
   'A não enxerga as stacks de B'
 );
 select throws_ok(
-  format($$ select public.salvar_missao_v4(%L::uuid, 'dev', 'Tomada', 'x', 'Arquitetura.', 'monolito', '{}', null,
-              array['Go'], '{}', '[]', null) $$,
+  format($$ select public.salvar_missao_v5(%L::uuid, 'dev', 'Tomada', 'x', 'Arquitetura.', 'monolito', '{}', null, 'media', null, null,
+              array['Go'], '{}', '[]') $$,
          current_setting('teste.id_b')),
   'P0002',
   null,
@@ -121,7 +121,7 @@ select throws_ok(
 );
 
 -- Datas por status (RN-02). O status muda direto na tabela, como no Quadro e
--- na ficha (RF-20): a salvar_missao_v4 não altera o status na edição.
+-- na ficha (RF-20): a salvar_missao_v5 não altera o status na edição.
 select results_eq(
   $$ select inicio_desenvolvimento_em is null, concluido_em is null from public.projetos where nome = 'Gestor' $$,
   $$ values (true, true) $$,
@@ -155,8 +155,8 @@ set status = 'desenvolvimento', inicio_desenvolvimento_em = '2020-01-01', atuali
 where nome = 'Gestor' and user_id = '00000000-0000-4000-8000-00000000000a';
 alter table public.projetos enable trigger user;
 set local role authenticated;
-select public.salvar_missao_v4(id, 'dev', 'Gestor', 'Descrição nova', 'Arquitetura.', 'monolito', '{}', null,
-                               array['Next.js', 'Supabase'], '{}', '[]', null)
+select public.salvar_missao_v5(id, 'dev', 'Gestor', 'Descrição nova', 'Arquitetura.', 'monolito', '{}', null, 'media', null, null,
+                               array['Next.js', 'Supabase'], '{}', '[]')
 from public.projetos where nome = 'Gestor';
 select is(
   (select inicio_desenvolvimento_em from public.projetos where nome = 'Gestor'),
@@ -191,8 +191,8 @@ set local role authenticated;
 
 -- Atomicidade e validação na função
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Atômica', 'x', 'Arquitetura.', 'monolito', '{}', 'backlog',
-                                    array['Válida', repeat('x', 41)], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Atômica', 'x', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+                                    array['Válida', repeat('x', 41)], '{}', '[]') $$,
   '23514',
   null,
   'stack com mais de 40 caracteres é recusada'
@@ -203,38 +203,38 @@ select is_empty(
   'a recusa não deixa Missão nem stack pela metade (atomicidade)'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Sem stacks', 'x', 'Arquitetura.', 'monolito', '{}', 'backlog',
-       array['  ', ''], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Sem stacks', 'x', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+       array['  ', ''], '{}', '[]') $$,
   '22023',
   null,
   'Missão sem nenhuma stack válida é recusada'
 );
 select throws_ok(
-  format($$ select public.salvar_missao_v4(null, 'dev', 'Muitas', 'x', 'Arquitetura.', 'monolito', '{}', 'backlog',
-              %L::text[], '{}', '[]', null) $$,
+  format($$ select public.salvar_missao_v5(null, 'dev', 'Muitas', 'x', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+              %L::text[], '{}', '[]') $$,
          (select array_agg('s' || n) from generate_series(1, 21) n)),
   '22023',
   null,
   'Missão com 21 stacks é recusada'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Ab', 'x', 'Arquitetura.', 'monolito', '{}', 'backlog',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Ab', 'x', 'Arquitetura.', 'monolito', '{}', 'ideia', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '23514',
   null,
   'nome com menos de 3 caracteres é recusado'
 );
 select throws_ok(
-  format($$ select public.salvar_missao_v4(null, 'dev', 'Longa', 'x', %L, 'monolito', '{}', 'backlog',
-              array['Go'], '{}', '[]', null) $$,
+  format($$ select public.salvar_missao_v5(null, 'dev', 'Longa', 'x', %L, 'monolito', '{}', 'ideia', 'media', null, null,
+              array['Go'], '{}', '[]') $$,
          repeat('a', 20001)),
   '23514',
   null,
   'arquitetura acima de 20.000 caracteres é recusada'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Status estranho', 'x', 'Arquitetura.', 'monolito', '{}', 'arquivado',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Status estranho', 'x', 'Arquitetura.', 'monolito', '{}', 'arquivado', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '23514',
   null,
   'status desconhecido é recusado'

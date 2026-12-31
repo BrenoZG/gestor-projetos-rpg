@@ -19,18 +19,9 @@ const tabelasEmLista = Object.fromEntries(TABELAS_EM_LISTA.map((tabela) => [tabe
 /**
  * Formato devolvido pela `exportar_dados`. Estrito de propósito: uma tabela
  * faltando ou sobrando é erro, porque um backup incompleto ou com uma tabela
- * descartada em silêncio é pior que nenhum. As duas tabelas do jogo vêm juntas
- * ou não vêm (ADR-0012, Fase 3): a versão no ar precisa funcionar antes e depois
- * da migration que as apaga, sem aceitar um backup com só uma delas.
+ * descartada em silêncio é pior que nenhum.
  */
-const esquemaDados = z.union([
-  z.strictObject({
-    personagem: esquemaRegistro.nullable(),
-    eventos_xp: esquemaLista,
-    ...tabelasEmLista,
-  }),
-  z.strictObject(tabelasEmLista),
-]);
+const esquemaDados = z.strictObject(tabelasEmLista);
 
 /**
  * Todos os dados do usuário, pela função `exportar_dados`, que devolve um valor

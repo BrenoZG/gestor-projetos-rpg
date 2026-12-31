@@ -109,9 +109,8 @@ export function ExportarDados() {
         Exportar meus dados
       </h2>
       <p id="ajuda-backup" className="text-sm text-texto-suave">
-        Baixa um arquivo JSON com seus projetos, tarefas, clientes, stacks, tags, links e os dados da versão
-        antiga (personagem e XP). Guarde em local seguro: o arquivo não tem senha e traz o contato dos
-        clientes.
+        Baixa um arquivo JSON com seus projetos, tarefas, clientes, stacks, tags, links e o que veio do PC.
+        Guarde em local seguro: o arquivo não tem senha e traz o contato dos clientes.
       </p>
       <a
         href={ROTA_EXPORTAR}

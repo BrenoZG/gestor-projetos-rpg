@@ -1,5 +1,5 @@
 -- Testes da RN-14 no banco (pgTAP): colunas estilo_arquitetural e capacidades,
--- arquitetura obrigatória (função salvar_missao_v4 e CHECK por tipo) e o estado
+-- arquitetura obrigatória (função salvar_missao_v5 e CHECK por tipo) e o estado
 -- depois das etapas contrair (sem dificuldade, sem a salvar_missao antiga, sem
 -- a salvar_missao_v2, sem o padrão do estilo e sem a salvar_missao_v3).
 -- Usuários fictícios: A é o dono testado, B é o "outro usuário".
@@ -36,8 +36,8 @@ select hasnt_function('public', 'salvar_missao_v3',
 -- B cadastra uma Missão; o id dela fica guardado para o teste de isolamento.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}', true);
-select public.salvar_missao_v4(null, 'dev', 'Missão de B', 'Descrição de B', 'Um script.', 'script', '{}', 'backlog',
-                               array['Python'], '{}', '[]', null);
+select public.salvar_missao_v5(null, 'dev', 'Missão de B', 'Descrição de B', 'Um script.', 'script', '{}', 'ideia', 'media', null, null,
+                               array['Python'], '{}', '[]');
 reset role;
 select set_config('teste.id_b', (select id::text from public.projetos where nome = 'Missão de B'), true);
 
@@ -46,8 +46,8 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
 
 select isnt(
-  public.salvar_missao_v4(null, 'dev', 'Gestor', 'Gestor de projetos', 'Next.js com Supabase.', 'monolito',
-                          array['ci_cd', 'autenticacao', 'ci_cd'], 'backlog', array['Next.js', 'Supabase'], '{}', '[]', null),
+  public.salvar_missao_v5(null, 'dev', 'Gestor', 'Gestor de projetos', 'Next.js com Supabase.', 'monolito',
+                          array['ci_cd', 'autenticacao', 'ci_cd'], 'ideia', 'media', null, null, array['Next.js', 'Supabase'], '{}', '[]'),
   null,
   'A cadastra uma Missão pela função e recebe o id'
 );
@@ -63,8 +63,8 @@ select results_eq(
   'liga as stacks da Missão'
 );
 
-select public.salvar_missao_v4(id, 'dev', 'Gestor', 'Gestor de projetos', 'Hexagonal agora.', 'hexagonal',
-                               array['ia'], null, array['Next.js'], '{}', '[]', null)
+select public.salvar_missao_v5(id, 'dev', 'Gestor', 'Gestor de projetos', 'Hexagonal agora.', 'hexagonal',
+                               array['ia'], null, 'media', null, null, array['Next.js'], '{}', '[]')
 from public.projetos where nome = 'Gestor';
 select results_eq(
   $$ select estilo_arquitetural, capacidades, status from public.projetos where nome = 'Gestor' $$,
@@ -74,34 +74,34 @@ select results_eq(
 
 -- Arquitetura obrigatória (RN-14)
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Sem arquitetura', 'x', '   ', 'monolito', '{}', 'backlog',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Sem arquitetura', 'x', '   ', 'monolito', '{}', 'ideia', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '22023', null,
   'arquitetura só com espaços é recusada'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Sem arquitetura', 'x', null, 'monolito', '{}', 'backlog',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Sem arquitetura', 'x', null, 'monolito', '{}', 'ideia', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '22023', null,
   'arquitetura nula é recusada'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Sem stacks', 'x', 'y', 'monolito', '{}', 'backlog',
-       array['  '], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Sem stacks', 'x', 'y', 'monolito', '{}', 'ideia', 'media', null, null,
+       array['  '], '{}', '[]') $$,
   '22023', null,
   'continua exigindo de 1 a 20 stacks'
 );
 
 -- Valores fora da lista: o CHECK barra mesmo quem grava direto na tabela.
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Estilo ruim', 'x', 'y', 'monolitico', '{}', 'backlog',
-       array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Estilo ruim', 'x', 'y', 'monolitico', '{}', 'ideia', 'media', null, null,
+       array['Go'], '{}', '[]') $$,
   '23514', null,
   'estilo fora da lista é recusado'
 );
 select throws_ok(
-  $$ select public.salvar_missao_v4(null, 'dev', 'Capacidade ruim', 'x', 'y', 'monolito', array['blockchain'],
-       'backlog', array['Go'], '{}', '[]', null) $$,
+  $$ select public.salvar_missao_v5(null, 'dev', 'Capacidade ruim', 'x', 'y', 'monolito', array['blockchain'],
+       'ideia', 'media', null, null, array['Go'], '{}', '[]') $$,
   '23514', null,
   'capacidade fora da lista é recusada'
 );
@@ -113,8 +113,8 @@ select throws_ok(
 
 -- Isolamento: A não altera a Missão de B pela função.
 select throws_ok(
-  format($$ select public.salvar_missao_v4(%L::uuid, 'dev', 'Tomada', 'x', 'y', 'script', '{}', null,
-              array['Go'], '{}', '[]', null) $$,
+  format($$ select public.salvar_missao_v5(%L::uuid, 'dev', 'Tomada', 'x', 'y', 'script', '{}', null, 'media', null, null,
+              array['Go'], '{}', '[]') $$,
          current_setting('teste.id_b')),
   'P0002', null,
   'A não altera a Missão de B'
