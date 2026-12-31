@@ -56,7 +56,7 @@ Faça a troca a cada vencimento ou na suspeita de vazamento. Um segredo nunca pa
 
 **Token da Vercel** (expira em 90 dias; o deploy falha no passo "Baixar a configuração" quando vence):
 1. [vercel.com/account/settings/tokens](https://vercel.com/account/settings/tokens) → Create Token: escopo `bgoncalves0899-6822's projects`, validade de 90 dias.
-2. `gh secret set VERCEL_TOKEN --env production --repo BrenoZG/gestor-projetos-rpg` e cole o token quando for pedido.
+2. `gh secret set VERCEL_TOKEN --env production --repo BrenoZG/painel-trabalho-gestao` e cole o token quando for pedido.
 3. Apague o token antigo na mesma página.
 
 **Senha do banco** (só letras e números: o pipeline a usa direto na URL de conexão):
@@ -65,7 +65,7 @@ Faça a troca a cada vencimento ou na suspeita de vazamento. Um segredo nunca pa
    $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ([Convert]::ToBase64String($b) -replace '[^A-Za-z0-9]', '') | Set-Clipboard
    ```
 2. Supabase → Project Settings → Database → **Reset database password** → cole.
-3. `gh secret set SUPABASE_DB_PASSWORD --env production --repo BrenoZG/gestor-projetos-rpg` → cole.
+3. `gh secret set SUPABASE_DB_PASSWORD --env production --repo BrenoZG/painel-trabalho-gestao` → cole.
 4. Limpe a área de transferência: `Set-Clipboard -Value ' '`.
 
 **Client Secret do GitHub (login):** na página do OAuth App de produção, **Generate a new client secret** → cole no Supabase (Auth → Providers → GitHub → Save) → apague o secret antigo no GitHub.

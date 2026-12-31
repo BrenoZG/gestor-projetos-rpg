@@ -2,7 +2,7 @@
 
 Painel administrativo para tocar todo o trabalho num lugar só: projetos de software, conteúdo e serviços para clientes, cada um na sua fase, com prioridade, prazo, cliente e uma tela **Hoje** que mostra o que pede atenção agora.
 
-> **Status:** 2.2 — Fase 2 do Painel v2, com a sincronia do PC ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md), [ADR-0013](docs/adr/0013-chave-de-sincronia.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/gestor-projetos-rpg/releases).
+> **Status:** 2.2 — Fase 2 do Painel v2, com a sincronia do PC ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md), [ADR-0013](docs/adr/0013-chave-de-sincronia.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/painel-trabalho-gestao/releases).
 
 ## O que faz
 
@@ -82,7 +82,7 @@ As credenciais do OAuth App local (`SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` e `
 
 ## Deploy
 
-**Produção:** https://gestor-projetos-rpg.vercel.app (o endereço, o repositório e o OAuth App mudam de nome depois do merge da 2.0, por uma lista de verificação; até lá, este é o endereço válido)
+**Produção:** https://gestor-projetos-rpg.vercel.app (o endereço e o OAuth App ainda têm o nome antigo; o repositório já mudou)
 
 Produção só sai pelo workflow **Deploy** (GitHub Actions), a cada merge na `main`: CI → sua aprovação no ambiente `production` → build → migrations → publicação → smoke test em `/api/saude` → rollback automático se o smoke test falhar. App na Vercel (`gru1`), banco no Supabase (`sa-east-1`). Passo a passo, rollback manual e troca de credenciais em [`docs/operacao.md`](docs/operacao.md).
 
