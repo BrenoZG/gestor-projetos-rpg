@@ -25,7 +25,8 @@ select lives_ok(
   'apagar a conta não esbarra em trigger nenhum'
 );
 select is(
-  (select count(*) from public.projetos) + (select count(*) from public.atualizacoes),
+  (select count(*) from public.projetos where user_id = '00000000-0000-4000-8000-00000000000a')
+    + (select count(*) from public.atualizacoes where user_id = '00000000-0000-4000-8000-00000000000a'),
   0::bigint,
   'os projetos e as tarefas do usuário apagado saem junto'
 );
