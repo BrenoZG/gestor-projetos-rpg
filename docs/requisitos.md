@@ -1,12 +1,12 @@
 # Especificação de Requisitos — Painel de Trabalho e Gestão
 
-> Versão 2.2.1 · Fase 2 da v2 (ADR-0012, ADR-0013). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+> Versão 2.3 · Fase 3 da v2 (ADR-0012, ADR-0013, ADR-0014). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
+>
+> **2.3 (2026-12-31, Painel v2 — Fase 3, Limpeza):** as tabelas e funções do jogo saem do banco (ADR-0014). O export (RF-14) deixa de trazer personagem e XP (`versao_formato` 5).
 >
 > **2.2.1 (2026-12-31, correções da auditoria):** a lista de parados passa a contar o `Mapa/` atualizado no PC, que a sincronia já envia (RN-23), e as linhas do mesmo dia no detalhe do Projeto seguem a ordem do arquivo, a mais nova primeiro (RF-40).
 >
 > **2.2 (2026-12-28, equipe de agentes):** a tela Agentes ganha um boneco por agente, com objetivo e o que faz, e deixa de depender da sincronia para mostrar a equipe (RF-41). Origem: pedido do dono de 2026-12-28.
->
-> **2.3 (2026-12-31, Painel v2 — Fase 3, Limpeza):** as tabelas e funções do jogo saem do banco (ADR-0014). O export (RF-14) deixa de trazer personagem e XP (`versao_formato` 5).
 >
 > **2.1 (2026-12-04, Painel v2 — Fase 2, Sincronia):** o PC envia ao Painel, por uma chave pessoal (ADR-0013), o estado de cada projeto, as sessões do Claude Code, os agentes e as linhas de decisões e histórico (RF-35 a RF-40). RNF-01 ganha a exceção da rota `/api/sincronizar`, que autentica pela chave. Os RF-24 a RF-28 da proposta de sincronia viraram RF-35 a RF-39 (os números já eram de tags e tipos); RF-40 é a ampliação C9 do centro. Origem: mandato da Fase 2 (2026-12-01) e respostas do dono de 2026-12-04.
 >
@@ -43,7 +43,7 @@ Registrar todo projeto pessoal e toda atualização de projeto num lugar só, pa
 
 | Termo | Significado |
 |---|---|
-| **Projeto** | O que o dono cadastra e acompanha no Quadro, de dois tipos (abaixo). É o nome usado na interface. No código e no banco continua **Missão** (tabela `missoes`, rota `/missoes`, `salvar_missao_v4`). |
+| **Projeto** | O que o dono cadastra e acompanha no Quadro, de dois tipos (abaixo). É o nome usado na interface. No código e no banco continua **Missão** (`salvar_missao_v5`; a tabela é `projetos`). |
 | **Tipo de Projeto** | **Desenvolvimento**: o resultado principal é código que o dono escreve e mantém (site, SaaS, app, automação, pipeline). **Geral**: o resultado principal é outra coisa (venda, conteúdo, serviço, aprendizado); código, se houver, é ferramenta de apoio. |
 | **Ferramenta** | O que um Projeto Geral usa para ser feito (ex.: Canva, CapCut). Mesmo cadastro das stacks; muda o rótulo. |
 | **Tag** | Etiqueta livre, criada pelo dono, para organizar e filtrar Projetos de qualquer tipo (ex.: Revenda, IA). Não muda regra nenhuma. |
@@ -416,14 +416,14 @@ Nenhuma no fechamento da baseline 1.0.
 | RF-01..04, RN-02, RN-04 (sem Atualizações), RN-05 | M1b | E2E (Playwright + axe) + pgTAP (RLS, trigger, função) |
 | RF-05..09, RF-10 (Atualizações por status e por Projeto), RN-01, RN-03, RN-04 (contagem de Atualizações) | M2 | pgTAP (RLS, trigger, cascata) + unitário (validação, filtros, paginação) + E2E (ficha, página geral, axe) |
 | RF-10 (Projetos por status), RF-11 | M1c | Colunas e filtros do Quadro (RF-21): E2E do M1c |
-| RF-23, RF-24, RF-26, RN-15, RN-16, RN-17, RF-03 (edição sem status) | 1.4, parte 1 | Unitário (domínio, validação, dados) + pgTAP (CHECKs, RLS e `salvar_missao_v4`) + E2E (cadastro Geral, link recusado, troca de tipo, 360 px, axe) |
+| RF-23, RF-24, RF-26, RN-15, RN-16, RN-17, RF-03 (edição sem status) | 1.4, parte 1 | Unitário (domínio, validação, dados) + pgTAP (CHECKs, RLS e `salvar_missao_v5`) + E2E (cadastro Geral, link recusado, troca de tipo, 360 px, axe) |
 | RF-25 | 1.4, parte 2 | Unitário (filtros) + E2E (URL, axe) |
 | RF-27, RF-28, RF-29, RN-19 | 1.5 | Unitário (validação, dados) + pgTAP (`renomear_tag`, policies de alterar e excluir) + E2E (juntar, teclado, nome inválido, excluir sem uso, 360 px, axe) |
 | RF-12, RN-06, RN-07, RN-09, RN-13, RN-18, RN-10 (snapshot) | M3 | Unitário (domínio) + pgTAP (RLS do ledger, trigger de revogação, funções atômicas) + E2E (HUD, trava, aviso, 360 px, axe) |
 | RF-15, RF-17, RF-18, RN-11, RN-08 (medalha permanente) | M4 | Unitário (medalhas, validação, dados) + pgTAP (`registrar_nivel_maximo`) + E2E (1º acesso, troca, galeria, 360 px, axe) |
 | RF-16, RF-19, RN-08 (animação), RN-10 (cálculo e exibição), RN-12 | M5 | Unitário (Maestria, conquista pendente, atalho, dados, validação) + pgTAP (`marcar_conquista_vista`, `maestria()`) + E2E (C/Esc, campo de texto, atalho desligado, Maestria, Janela do Sistema, cinemática com menos movimento, fila, 360 px, axe) |
 | RNF-07 (keepalive) | M1b | Crons na Vercel + log de execução |
-| RN-14, campos do Projeto (estilo, capacidades, arquitetura obrigatória) | M1c | Unitário (domínio e validação) + pgTAP (CHECKs e `salvar_missao_v4`) + E2E |
+| RN-14, campos do Projeto (estilo, capacidades, arquitetura obrigatória) | M1c | Unitário (domínio e validação) + pgTAP (CHECKs e `salvar_missao_v5`) + E2E |
 | RF-20, RF-21, RF-22 | M1c | Unitário (filtros) + E2E (mouse, toque emulado, teclado, falha do servidor, URL e axe) |
 | RF-14, RNF-07 (export) | M6 | pgTAP (`exportar_dados`: isolamento, `anon`, 1.500 registros) + unitário (envelope, nome do arquivo, rota) + E2E (download, conteúdo, falha, teclado, 360 px, axe) |
 | RF-30, RF-31, RF-23 (4 tipos), RN-20 | 2.0 | pgTAP (`painel_v2.test.sql`: trigger fase ↔ status, `salvar_missao_v5`) + unitário (domínio, validação, dados, filtros) + E2E |
