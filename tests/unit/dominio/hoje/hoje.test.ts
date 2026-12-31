@@ -37,15 +37,23 @@ describe('ultimaMudanca', () => {
   const EDICAO = '2026-11-10T12:00:00+00:00';
 
   it('fica com a edição no painel quando o projeto não tem Mapa', () => {
-    expect(ultimaMudanca(EDICAO, undefined)).toBe('2026-11-10T12:00:00.000Z');
+    expect(ultimaMudanca(EDICAO, undefined, AGORA)).toBe('2026-11-10T12:00:00.000Z');
   });
 
-  it('usa o dia do Mapa, no fuso de São Paulo, quando ele é mais novo', () => {
-    expect(ultimaMudanca(EDICAO, '2026-11-30')).toBe('2026-11-30T03:00:00.000Z');
+  it('usa o fim do dia do Mapa, no fuso de São Paulo, quando ele é mais novo', () => {
+    expect(ultimaMudanca(EDICAO, '2026-11-29', AGORA)).toBe('2026-11-30T02:59:59.999Z');
+  });
+
+  it('com o Mapa de hoje, a mudança é agora, nunca no futuro', () => {
+    expect(ultimaMudanca(EDICAO, '2026-12-01', AGORA)).toBe(AGORA.toISOString());
   });
 
   it('ignora um Mapa mais velho que a edição', () => {
-    expect(ultimaMudanca(EDICAO, '2026-11-01')).toBe('2026-11-10T12:00:00.000Z');
+    expect(ultimaMudanca(EDICAO, '2026-11-01', AGORA)).toBe('2026-11-10T12:00:00.000Z');
+  });
+
+  it('ignora um Mapa com data no futuro', () => {
+    expect(ultimaMudanca(EDICAO, '2026-12-02', AGORA)).toBe('2026-11-10T12:00:00.000Z');
   });
 });
 
