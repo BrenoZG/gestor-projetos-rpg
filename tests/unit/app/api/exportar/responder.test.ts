@@ -55,7 +55,7 @@ describe('responderExport', () => {
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
     expect(await resposta.json()).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 3,
+      versao_formato: 4,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dataEmSaoPaulo, montarHoje, somarDias, type ItemDeHoje } from '@/dominio/hoje/hoje';
+import { dataEmSaoPaulo, montarHoje, somarDias, ultimaMudanca, type ItemDeHoje } from '@/dominio/hoje/hoje';
 
 /** 01/12/2026 às 10h em São Paulo (13h UTC). */
 const AGORA = new Date('2026-12-01T13:00:00Z');
@@ -30,6 +30,22 @@ describe('dataEmSaoPaulo', () => {
 describe('somarDias', () => {
   it('atravessa a virada do mês', () => {
     expect(somarDias('2026-11-29', 3)).toBe('2026-12-02');
+  });
+});
+
+describe('ultimaMudanca', () => {
+  const EDICAO = '2026-11-10T12:00:00+00:00';
+
+  it('fica com a edição no painel quando o projeto não tem Mapa', () => {
+    expect(ultimaMudanca(EDICAO, undefined)).toBe('2026-11-10T12:00:00.000Z');
+  });
+
+  it('usa o dia do Mapa, no fuso de São Paulo, quando ele é mais novo', () => {
+    expect(ultimaMudanca(EDICAO, '2026-11-30')).toBe('2026-11-30T03:00:00.000Z');
+  });
+
+  it('ignora um Mapa mais velho que a edição', () => {
+    expect(ultimaMudanca(EDICAO, '2026-11-01')).toBe('2026-11-10T12:00:00.000Z');
   });
 });
 

@@ -3,12 +3,15 @@ import { connection } from 'next/server';
 
 import { listarAtualizacoesAbertas, type Atualizacao } from '@/dados/atualizacoes';
 import { ErroDeMissao, listarMissoes, type Missao } from '@/dados/missoes';
-import { montarHoje, type ItemDeHoje, type ListasDeHoje } from '@/dominio/hoje/hoje';
+import { ErroDeSincronia, lerDatasDoMapa } from '@/dados/sincronia';
+import { montarHoje, ultimaMudanca, type ItemDeHoje, type ListasDeHoje } from '@/dominio/hoje/hoje';
 import { FASES_TERMINADAS } from '@/dominio/missoes/campos';
 import { registrarEvento } from '@/lib/log';
 import { criarClienteServidor } from '@/lib/supabase/servidor';
 
-function itemDoProjeto(missao: Missao): ItemDeHoje {
+type ClienteSupabase = Awaited<ReturnType<typeof criarClienteServidor>>;
+
+function itemDoProjeto(missao: Missao, mapaAtualizado: string | undefined): ItemDeHoje {
   return {
     id: missao.id,
     tipo: 'projeto',
@@ -20,7 +23,7 @@ function itemDoProjeto(missao: Missao): ItemDeHoje {
     fixado: missao.fixadoHoje,
     concluido: FASES_TERMINADAS.has(missao.fase),
     fase: missao.fase,
-    atualizadoEm: missao.atualizadoEm,
+    atualizadoEm: ultimaMudanca(missao.atualizadoEm, mapaAtualizado),
   };
 }
 
@@ -40,8 +43,26 @@ function itemDaTarefa(tarefa: Atualizacao): ItemDeHoje {
   };
 }
 
+function registrarFalha(erro: ErroDeMissao | ErroDeSincronia): void {
+  registrarEvento('erro', 'supabase_falhou', {
+    operacao: erro.operacao,
+    codigo: erro.codigo ?? 'desconhecido',
+  });
+}
+
+/** Datas do Mapa; se a leitura falhar, Hoje segue só com as edições do painel. */
+async function datasDoMapaOuVazio(supabase: ClienteSupabase): Promise<Map<string, string>> {
+  try {
+    return await lerDatasDoMapa(supabase);
+  } catch (erro) {
+    if (!(erro instanceof ErroDeSincronia)) throw erro;
+    registrarFalha(erro);
+    return new Map();
+  }
+}
+
 /**
- * Lê projetos e tarefas abertas em paralelo e monta as listas de Hoje (D5).
+ * Lê projetos, tarefas abertas e datas do Mapa em paralelo e monta as listas de Hoje (D5).
  *
  * @returns As listas, ou `null` se o banco falhar (o código vai para o log).
  */
@@ -49,17 +70,16 @@ export async function carregarHoje(): Promise<ListasDeHoje | null> {
   await connection();
   const supabase = await criarClienteServidor();
   try {
-    const [missoes, tarefas] = await Promise.all([
+    const [missoes, tarefas, datasDoMapa] = await Promise.all([
       listarMissoes(supabase),
       listarAtualizacoesAbertas(supabase),
+      datasDoMapaOuVazio(supabase),
     ]);
-    return montarHoje([...missoes.map(itemDoProjeto), ...tarefas.map(itemDaTarefa)], new Date());
+    const projetos = missoes.map((missao) => itemDoProjeto(missao, datasDoMapa.get(missao.id)));
+    return montarHoje([...projetos, ...tarefas.map(itemDaTarefa)], new Date());
   } catch (erro) {
     if (!(erro instanceof ErroDeMissao)) throw erro;
-    registrarEvento('erro', 'supabase_falhou', {
-      operacao: erro.operacao,
-      codigo: erro.codigo ?? 'desconhecido',
-    });
+    registrarFalha(erro);
     return null;
   }
 }
