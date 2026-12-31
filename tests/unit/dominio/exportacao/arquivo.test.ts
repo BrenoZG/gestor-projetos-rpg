@@ -10,7 +10,6 @@ import {
 } from '@/dominio/exportacao/arquivo';
 
 const DADOS: DadosExportados = {
-  personagem: { classe: 'guerreiro_backend', nivel_maximo: 3 },
   clientes: [{ id: 'c1' }],
   projetos: [{ id: 'p1' }, { id: 'p2' }],
   stacks: [{ id: 's1' }],
@@ -19,7 +18,6 @@ const DADOS: DadosExportados = {
   projeto_tags: [],
   projeto_links: [],
   atualizacoes: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
-  eventos_xp: [{ id: 'e1' }],
   sinc_projetos: [{ pasta: 'P' }],
   sinc_sessoes: [],
   sinc_agentes: [],
@@ -31,16 +29,10 @@ describe('montarArquivoExport', () => {
     const agora = new Date('2026-10-31T23:30:00.000Z');
     expect(montarArquivoExport(DADOS, agora)).toEqual({
       formato: 'gestor-projetos-rpg/export',
-      versao_formato: 4,
+      versao_formato: 5,
       exportado_em: '2026-10-31T23:30:00.000Z',
       dados: DADOS,
     });
-  });
-
-  it('sobe para a versão 5 quando o banco não tem mais as tabelas do jogo', () => {
-    const { personagem: _p, eventos_xp: _e, ...semJogo } = DADOS;
-    expect(montarArquivoExport(semJogo, new Date()).versao_formato).toBe(5);
-    expect(contarRegistros(semJogo)).not.toHaveProperty('eventos_xp');
   });
 });
 
@@ -95,7 +87,6 @@ describe('contarRegistros', () => {
       projeto_tags: 0,
       projeto_links: 0,
       atualizacoes: 3,
-      eventos_xp: 1,
       sinc_projetos: 1,
       sinc_sessoes: 0,
       sinc_agentes: 0,
