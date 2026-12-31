@@ -2,7 +2,7 @@
 -- (ADR-0013; RF-35, RF-36, RF-40). A e B são usuários fictícios; as chaves de teste
 -- são sequências fixas sem valor real (o repositório é público).
 begin;
-select plan(33);
+select plan(34);
 
 insert into auth.users (id) values
   ('00000000-0000-4000-8000-00000000000a'),
@@ -169,6 +169,11 @@ select is(
 select ok(
   (select exportar_dados() ? 'sinc_registros' and not exportar_dados() ? 'chaves_sincronia'),
   'o export traz as fotografias e nunca a chave');
+select is(
+  (select array_agg(right(r.linha ->> 'texto', 1) order by r.posicao)
+   from jsonb_array_elements(exportar_dados() -> 'sinc_registros') with ordinality as r(linha, posicao)
+   where r.linha ->> 'pasta' = 'Ordem'),
+  array['1', '2', '3', '4', '5'], 'o export lista as linhas do mesmo dia na ordem do arquivo');
 reset role;
 
 set local role anon;
