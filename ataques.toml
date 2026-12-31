@@ -1,0 +1,26 @@
+# Alvos do hacker-etico (DevNine Agent) para a cópia LOCAL do Gestor.
+# Rode só contra o Supabase local recriado do zero (`npm run db:reset`) com dados falsos,
+# nunca o banco de uso. O agente cria duas contas (A e B) e tenta, como B e como anônimo,
+# ler, alterar, apagar e criar em nome de A em cada tabela abaixo, além de token e OAuth.
+# A rota /auth/callback fica no app, não no Supabase: com o alvo no Supabase, o OAuth sai como
+# NÃO VERIFICADO e precisa de conferência à parte.
+# Regras de negócio (limite de sincronia, chave revogada, limite de fixados) ficam para a
+# conferência manual desta rodada; as tabelas sem entrada aqui saem como NÃO VERIFICADO.
+
+rota_oauth = true
+papeis = []  # o Gestor não tem papel de aplicação: o acesso é por posse da linha (user_id)
+
+[[tabela]]
+nome = "projetos"
+campo_alteravel = "nome"
+semente = { nome = "Alvo do hacker", descricao = "objeto de teste", tipo = "geral", fase = "ideia" }
+
+[[tabela]]
+nome = "clientes"
+campo_alteravel = "nome"
+semente = { nome = "Cliente de teste" }
+
+[[tabela]]
+nome = "tags"
+campo_alteravel = "nome"
+semente = { nome = "tagdeteste" }
