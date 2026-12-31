@@ -13,7 +13,7 @@ const FORMATO_EXPORT = 'gestor-projetos-rpg/export';
  */
 const VERSAO_FORMATO_EXPORT = 4;
 
-/** Tabelas que saem como lista; o personagem sai como um objeto só. */
+/** Tabelas que saem como lista e estão sempre no arquivo. */
 export const TABELAS_EM_LISTA = [
   'clientes',
   'projetos',
@@ -23,7 +23,6 @@ export const TABELAS_EM_LISTA = [
   'projeto_tags',
   'projeto_links',
   'atualizacoes',
-  'eventos_xp',
   'sinc_projetos',
   'sinc_sessoes',
   'sinc_agentes',
@@ -35,7 +34,10 @@ export type TabelaEmLista = (typeof TABELAS_EM_LISTA)[number];
 /** Uma linha de tabela, com as colunas do banco (snake_case). */
 export type Registro = Readonly<Record<string, unknown>>;
 
-export type DadosExportados = { personagem: Registro | null } & Record<TabelaEmLista, readonly Registro[]>;
+/** Dados da versão com jogo (até a 1.x): saem no arquivo só enquanto existirem no banco. */
+type DadosDoJogo = { personagem?: Registro | null; eventos_xp?: readonly Registro[] };
+
+export type DadosExportados = DadosDoJogo & Record<TabelaEmLista, readonly Registro[]>;
 
 export type ArquivoExport = {
   formato: typeof FORMATO_EXPORT;
