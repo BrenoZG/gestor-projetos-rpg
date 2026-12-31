@@ -16,8 +16,6 @@ function registrarFalha(operacao: string, codigo: string | undefined): void {
 
 /** Liga a porta de autenticação do domínio ao Supabase. */
 function criarPorta(supabase: ClienteSupabase): PortaAutenticacao {
-  let idUsuario: string | null = null;
-
   return {
     async trocarCodigoPorSessao(codigo) {
       const { error } = await supabase.auth.exchangeCodeForSession(codigo);
@@ -32,17 +30,7 @@ function criarPorta(supabase: ClienteSupabase): PortaAutenticacao {
         registrarFalha('ler_usuario', error?.code);
         return null;
       }
-      idUsuario = data.user.id;
       return data.user.identities ?? [];
-    },
-    async garantirPersonagem() {
-      if (!idUsuario) return false;
-      // insert ... on conflict (user_id) do nothing: idempotente no 2º acesso.
-      const { error } = await supabase
-        .from('personagem')
-        .upsert({ user_id: idUsuario }, { onConflict: 'user_id', ignoreDuplicates: true });
-      if (error) registrarFalha('garantir_personagem', error.code);
-      return !error;
     },
     async encerrarSessao() {
       const { error } = await supabase.auth.signOut();

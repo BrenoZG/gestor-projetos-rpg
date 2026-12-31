@@ -9,15 +9,10 @@ const IDENTIDADE_DO_DONO: Identidade = { provider: 'github', id: '123' };
 type Configuracao = {
   trocaOk?: boolean;
   identidades?: readonly Identidade[] | null;
-  personagemOk?: boolean;
 };
 
 /** Implementação falsa da porta: devolve o configurado e registra as chamadas. */
-function criarPortaFalsa({
-  trocaOk = true,
-  identidades = [IDENTIDADE_DO_DONO],
-  personagemOk = true,
-}: Configuracao = {}) {
+function criarPortaFalsa({ trocaOk = true, identidades = [IDENTIDADE_DO_DONO] }: Configuracao = {}) {
   const chamadas: string[] = [];
   const porta: PortaAutenticacao = {
     async trocarCodigoPorSessao(codigo) {
@@ -28,10 +23,6 @@ function criarPortaFalsa({
       chamadas.push('identidades');
       return identidades;
     },
-    async garantirPersonagem() {
-      chamadas.push('personagem');
-      return personagemOk;
-    },
     async encerrarSessao() {
       chamadas.push('encerrar');
     },
@@ -40,15 +31,15 @@ function criarPortaFalsa({
 }
 
 describe('processarRetornoOAuth', () => {
-  it('autoriza o dono e garante o personagem', async () => {
+  it('autoriza o dono e não chama mais nada depois das identidades', async () => {
     const { porta, chamadas } = criarPortaFalsa();
     const resultado = await processarRetornoOAuth({ codigo: 'abc', codigoErro: null }, ALLOWLIST, porta);
 
     expect(resultado).toEqual({ tipo: 'autorizado' });
-    expect(chamadas).toEqual(['trocar:abc', 'identidades', 'personagem']);
+    expect(chamadas).toEqual(['trocar:abc', 'identidades']);
   });
 
-  it('nega quem está fora da allowlist, encerra a sessão e não cria personagem', async () => {
+  it('nega quem está fora da allowlist, encerra a sessão', async () => {
     const { porta, chamadas } = criarPortaFalsa({ identidades: [{ provider: 'github', id: '999' }] });
     const resultado = await processarRetornoOAuth({ codigo: 'abc', codigoErro: null }, ALLOWLIST, porta);
 
@@ -102,13 +93,5 @@ describe('processarRetornoOAuth', () => {
 
     expect(resultado).toEqual({ tipo: 'recusado', motivo: 'falha-login', causa: 'usuario-indisponivel' });
     expect(chamadas).toEqual(['trocar:abc', 'identidades', 'encerrar']);
-  });
-
-  it('encerra a sessão quando não consegue criar o personagem', async () => {
-    const { porta, chamadas } = criarPortaFalsa({ personagemOk: false });
-    const resultado = await processarRetornoOAuth({ codigo: 'abc', codigoErro: null }, ALLOWLIST, porta);
-
-    expect(resultado).toEqual({ tipo: 'recusado', motivo: 'falha-login', causa: 'personagem-falhou' });
-    expect(chamadas).toEqual(['trocar:abc', 'identidades', 'personagem', 'encerrar']);
   });
 });

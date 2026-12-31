@@ -12,10 +12,13 @@ const esquemaRegistro = z.record(z.string(), z.unknown());
 /**
  * Formato devolvido pela `exportar_dados`. Estrito de propósito: uma tabela
  * faltando ou sobrando é erro, porque um backup incompleto ou com uma tabela
- * descartada em silêncio é pior que nenhum.
+ * descartada em silêncio é pior que nenhum. As duas tabelas do jogo são opcionais
+ * até a contração (ADR-0012, Fase 3): a versão no ar precisa funcionar antes e
+ * depois da migration que as apaga.
  */
 const esquemaDados = z.strictObject({
-  personagem: esquemaRegistro.nullable(),
+  personagem: esquemaRegistro.nullable().optional(),
+  eventos_xp: z.array(esquemaRegistro).optional(),
   ...Object.fromEntries(TABELAS_EM_LISTA.map((tabela) => [tabela, z.array(esquemaRegistro)])),
 });
 

@@ -9,8 +9,6 @@ export type PortaAutenticacao = {
   trocarCodigoPorSessao(codigo: string): Promise<boolean>;
   /** Identidades do usuário já validado pelo servidor de Auth; `null` se indisponível. */
   lerIdentidades(): Promise<readonly Identidade[] | null>;
-  /** Cria o personagem no 1º acesso; nos seguintes, não faz nada. */
-  garantirPersonagem(): Promise<boolean>;
   encerrarSessao(): Promise<void>;
 };
 
@@ -24,8 +22,7 @@ export type CausaRecusa =
   | 'sem-codigo'
   | 'troca-falhou'
   | 'usuario-indisponivel'
-  | 'fora-da-allowlist'
-  | 'personagem-falhou';
+  | 'fora-da-allowlist';
 
 export type ResultadoRetorno =
   { tipo: 'autorizado' } | { tipo: 'recusado'; motivo: MotivoRecusa; causa: CausaRecusa };
@@ -38,9 +35,9 @@ function recusar(motivo: MotivoRecusa, causa: CausaRecusa): ResultadoRetorno {
 }
 
 /**
- * Conclui o login: troca o código por sessão, confere a allowlist e garante o
- * personagem. Qualquer recusa depois da troca encerra a sessão, para que não
- * sobre sessão válida de quem não deveria entrar.
+ * Conclui o login: troca o código por sessão e confere a allowlist. Qualquer
+ * recusa depois da troca encerra a sessão, para que não sobre sessão válida de
+ * quem não deveria entrar.
  *
  * @param retorno - Parâmetros da URL de retorno (`code` e `error_code`).
  * @param allowlist - IDs do GitHub autorizados.
@@ -72,10 +69,6 @@ export async function processarRetornoOAuth(
   if (!estaAutorizado(identidades, allowlist)) {
     await porta.encerrarSessao();
     return recusar('acesso-negado', 'fora-da-allowlist');
-  }
-  if (!(await porta.garantirPersonagem())) {
-    await porta.encerrarSessao();
-    return recusar('falha-login', 'personagem-falhou');
   }
   return { tipo: 'autorizado' };
 }

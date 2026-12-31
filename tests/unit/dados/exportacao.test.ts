@@ -39,6 +39,17 @@ describe('obterDadosExportados', () => {
     await expect(obterDadosExportados(cliente)).resolves.toMatchObject({ personagem: null });
   });
 
+  it('aceita o banco sem as tabelas do jogo, que saem na contração (Fase 3)', async () => {
+    const { personagem: _p, eventos_xp: _e, ...semJogo } = DADOS_DO_BANCO;
+    const { cliente } = clienteFalso({ data: semJogo, error: null });
+    await expect(obterDadosExportados(cliente)).resolves.toEqual(semJogo);
+  });
+
+  it('recusa dado do jogo fora do formato', async () => {
+    const { cliente } = clienteFalso({ data: { ...DADOS_DO_BANCO, eventos_xp: 'x' }, error: null });
+    await expect(obterDadosExportados(cliente)).rejects.toMatchObject({ codigo: 'formato-inesperado' });
+  });
+
   it('lança ErroDeMissao, só com o código, quando o banco falha', async () => {
     const { cliente } = clienteFalso({ data: null, error: { code: '57014' } });
     await expect(obterDadosExportados(cliente)).rejects.toMatchObject({
@@ -49,8 +60,8 @@ describe('obterDadosExportados', () => {
   });
 
   it('recusa um export sem uma das tabelas: o backup não sai incompleto', async () => {
-    const { eventos_xp: _, ...semLedger } = DADOS_DO_BANCO;
-    const { cliente } = clienteFalso({ data: semLedger, error: null });
+    const { atualizacoes: _, ...semTarefas } = DADOS_DO_BANCO;
+    const { cliente } = clienteFalso({ data: semTarefas, error: null });
     await expect(obterDadosExportados(cliente)).rejects.toMatchObject({
       name: 'ErroDeMissao',
       codigo: 'formato-inesperado',

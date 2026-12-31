@@ -89,7 +89,6 @@ describe('contarRegistros', () => {
       projeto_tags: 0,
       projeto_links: 0,
       atualizacoes: 3,
-      eventos_xp: 1,
       sinc_projetos: 1,
       sinc_sessoes: 0,
       sinc_agentes: 0,
