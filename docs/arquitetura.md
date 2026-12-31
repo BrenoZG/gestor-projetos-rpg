@@ -103,7 +103,7 @@ O envio parte sempre do PC: o app não acessa a máquina do dono. A sincronia nu
 
 ### 4.4 Histórico: XP na v1
 
-Até a 1.x, concluir um Projeto passava por `mudar_status_missao` e gravava XP num ledger (`eventos_xp`), com trava de 24 h, Rank e cinemática de nível (ADR-0003, ADR-0011, [`gamificacao.md`](gamificacao.md)). Na 2.0 a interface não chama mais essas funções; elas e as tabelas ficam no banco até a Fase 3, só para o rollback.
+Até a 1.x, concluir um Projeto passava por `mudar_status_missao` e gravava XP num ledger (`eventos_xp`), com trava de 24 h, Rank e cinemática de nível (ADR-0003, ADR-0011, [`gamificacao.md`](gamificacao.md)). A interface deixou de usá-las na 2.0, e a 2.3 apagou as funções e as tabelas (ADR-0014).
 
 ## 5. Ciclo de vida da fase
 

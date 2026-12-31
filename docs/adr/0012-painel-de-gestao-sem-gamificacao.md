@@ -1,6 +1,6 @@
 # ADR-0012: Painel de Trabalho e Gestão — gestão no lugar do jogo, em três fases
 
-- **Status:** aceito
+- **Status:** aceito; a Fase 3 está no [ADR-0014](0014-apagar-as-tabelas-do-jogo.md)
 - **Data:** 2026-12-03
 
 ## Contexto
