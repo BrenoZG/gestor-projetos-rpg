@@ -7,12 +7,12 @@
 | Item | Onde | Observação |
 |---|---|---|
 | Banco e Auth | Supabase, projeto `gestor-projetos-rpg` (`sa-east-1`) | Plano Free |
-| App | Vercel, projeto `gestor-projetos-rpg` (função em `gru1`) | Sem integração com o Git |
+| App | Vercel, projeto `gestor-projetos-rpg` (função em `gru1`) | Sem integração com o Git. Domínios: `painel-trabalho-gestao.vercel.app` (principal) e `gestor-projetos-rpg.vercel.app`. Não solte o antigo: outra pessoa poderia registrá-lo e receber logins e a chave da sincronia |
 | Segredos do deploy | GitHub → Settings → Environments → `production` | `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN` |
 | Configuração do deploy | Mesmo ambiente, aba *Variables* | `APP_URL`, `SUPABASE_PROJECT_REF`, `SUPABASE_POOLER_HOST`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` |
 | Variáveis do app | Vercel → projeto → Settings → Environment Variables (Production) | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `ALLOWLIST_GITHUB_IDS` |
 | Login com GitHub | OAuth App "Gestor de Projetos (produção)" no GitHub; Client ID e Secret no Supabase (Auth → Providers) | Separado do app de desenvolvimento |
-| URLs do Auth | Supabase → Authentication → URL Configuration | Site URL `https://gestor-projetos-rpg.vercel.app`; Redirect URL `https://gestor-projetos-rpg.vercel.app/auth/callback` |
+| URLs do Auth | Supabase → Authentication → URL Configuration | Site URL `https://painel-trabalho-gestao.vercel.app`; Redirect URLs `https://painel-trabalho-gestao.vercel.app/auth/callback` e `https://gestor-projetos-rpg.vercel.app/auth/callback` |
 | Provedores e cadastro | Supabase → Authentication → Sign In / Providers | Só GitHub ligado; Email desligado; *Allow new users to sign up* desligado |
 | Deployment Protection | Vercel → projeto → Settings → Deployment Protection | Padrão: previews e URLs geradas exigem login na Vercel; o domínio de produção é público |
 
@@ -88,7 +88,7 @@ Enquanto a janela está aberta, a allowlist continua recusando qualquer conta qu
 ## 7. Verificações depois de mudar render, cache ou segurança
 Rode em produção depois de mexer no layout raiz, na CSP, no proxy ou nas configurações da Vercel (contexto na [ADR-0007](adr/0007-csp-nonce-render-por-requisicao.md)):
 ```powershell
-$u = "https://gestor-projetos-rpg.vercel.app"
+$u = "https://painel-trabalho-gestao.vercel.app"
 curl.exe -s "$u/api/saude"                                     # {"status":"ok"}
 curl.exe -sI "$u/" | Select-String "HTTP|location"               # 307 → /entrar, sem sessão
 curl.exe -sI "$u/entrar" | Select-String "content-security"      # nonce novo a cada chamada, sem unsafe-inline em script-src
