@@ -2,7 +2,7 @@
 
 Painel administrativo para tocar todo o trabalho num lugar só: projetos de software, conteúdo e serviços para clientes, cada um na sua fase, com prioridade, prazo, cliente e uma tela **Hoje** que mostra o que pede atenção agora.
 
-> **Status:** 2.2 — Fase 2 do Painel v2, com a sincronia do PC ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md), [ADR-0013](docs/adr/0013-chave-de-sincronia.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/painel-trabalho-gestao/releases).
+> **Status:** 2.3 — as três fases do Painel v2 entregues ([ADR-0012](docs/adr/0012-painel-de-gestao-sem-gamificacao.md), [ADR-0013](docs/adr/0013-chave-de-sincronia.md), [ADR-0014](docs/adr/0014-apagar-as-tabelas-do-jogo.md)). Até a 1.x este projeto era o "Gestor de Projetos" com progressão estilo RPG; o histórico de versões fica nas [Releases](https://github.com/BrenoZG/painel-trabalho-gestao/releases).
 
 ## O que faz
 
