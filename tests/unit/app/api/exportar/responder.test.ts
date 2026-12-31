@@ -75,6 +75,7 @@ describe('responderExport', () => {
       clientes: 1,
       projetos: 1,
       atualizacoes: 2,
+      eventos_xp: 0,
       sinc_projetos: 0,
       sinc_sessoes: 0,
       sinc_agentes: 0,
