@@ -11,7 +11,7 @@ import { criarClienteServidor } from '@/lib/supabase/servidor';
 
 type ClienteSupabase = Awaited<ReturnType<typeof criarClienteServidor>>;
 
-function itemDoProjeto(missao: Missao, mapaAtualizado: string | undefined): ItemDeHoje {
+function itemDoProjeto(missao: Missao, mapaAtualizado: string | undefined, agora: Date): ItemDeHoje {
   return {
     id: missao.id,
     tipo: 'projeto',
@@ -23,7 +23,7 @@ function itemDoProjeto(missao: Missao, mapaAtualizado: string | undefined): Item
     fixado: missao.fixadoHoje,
     concluido: FASES_TERMINADAS.has(missao.fase),
     fase: missao.fase,
-    atualizadoEm: ultimaMudanca(missao.atualizadoEm, mapaAtualizado),
+    atualizadoEm: ultimaMudanca(missao.atualizadoEm, mapaAtualizado, agora),
   };
 }
 
@@ -75,8 +75,9 @@ export async function carregarHoje(): Promise<ListasDeHoje | null> {
       listarAtualizacoesAbertas(supabase),
       datasDoMapaOuVazio(supabase),
     ]);
-    const projetos = missoes.map((missao) => itemDoProjeto(missao, datasDoMapa.get(missao.id)));
-    return montarHoje([...projetos, ...tarefas.map(itemDaTarefa)], new Date());
+    const agora = new Date();
+    const projetos = missoes.map((missao) => itemDoProjeto(missao, datasDoMapa.get(missao.id), agora));
+    return montarHoje([...projetos, ...tarefas.map(itemDaTarefa)], agora);
   } catch (erro) {
     if (!(erro instanceof ErroDeMissao)) throw erro;
     registrarFalha(erro);

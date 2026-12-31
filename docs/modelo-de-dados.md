@@ -257,7 +257,7 @@ Devolve todos os dados do usuário logado num único `jsonb` (RF-14): `personage
 | `sinc_projetos` | 1 linha por pasta de projeto do PC | `(user_id, pasta)` | Fotografia: o lote com `projetos` substitui o conjunto. `projeto_id` liga ao projeto do dono (`on delete set null`) |
 | `sinc_sessoes` | 1 linha por sessão do Claude Code | `(user_id, sessao)` | Upsert; nunca apagada pela sincronia. Sem texto de mensagem |
 | `sinc_agentes` | 1 linha por agente | `(user_id, nome)` | Fotografia, como `sinc_projetos` |
-| `sinc_registros` | 1 linha de `decisoes.md` ou `historico.md` | `(user_id, hash)`; hash = SHA-256 de pasta, tipo e texto, calculado no banco | Só insere (`on conflict do nothing`); nunca apagada pela sincronia. `ordem` (identidade) guarda a chegada e desempata as linhas do mesmo dia; tem buracos |
+| `sinc_registros` | 1 linha de `decisoes.md` ou `historico.md` | `(user_id, hash)`; hash = SHA-256 de pasta, tipo e texto, calculado no banco | Só insere (`on conflict do nothing`); nunca apagada pela sincronia. `ordem` (identidade) guarda a chegada, na ordem do lote, e desempata as linhas do mesmo dia; tem buracos |
 
 **Função `receber_sincronia(p_chave, p_lote)`:** `SECURITY DEFINER`, `search_path` vazio, executável só por `anon`. A ordem é: confere o formato da chave e o hash ativo, trava por chave, conta o limite (o envio conta mesmo se o lote for recusado), confere tamanho (≤ 256 KB) e forma, e grava num bloco próprio. Um erro de tipo ou de `CHECK` vira `lote-invalido` sem gravar nada. Uma parte ausente do lote não muda. Uma pasta sem projeto cria um projeto Geral em Desenvolvimento; os campos do dono nunca são alterados (D11). Leitura das tabelas `sinc_*`: só o dono, por RLS e `GRANT SELECT`.
 

@@ -78,14 +78,21 @@ export function somarDias(data: string, dias: number): string {
  * `Mapa/` foi atualizado no PC, o que for mais novo. A sincronia nunca edita o
  * projeto (D11); sem o Mapa, um projeto tocado só no PC pareceria parado.
  *
+ * O Mapa só tem o dia, então vale até o fim dele: o aviso nunca chega antes da
+ * hora. Data no futuro é erro de digitação e não conta, senão esconderia o
+ * projeto da lista para sempre.
+ *
  * @param atualizadoEm - ISO 8601 da última edição no painel.
  * @param mapaAtualizado - Data `AAAA-MM-DD` do Mapa, ou `undefined` sem sincronia.
- * @returns ISO 8601 em UTC. O dia do Mapa conta desde a meia-noite de São Paulo.
+ * @param agora - Instante de referência.
+ * @returns ISO 8601 em UTC.
  */
-export function ultimaMudanca(atualizadoEm: string, mapaAtualizado: string | undefined): string {
+export function ultimaMudanca(atualizadoEm: string, mapaAtualizado: string | undefined, agora: Date): string {
   const edicao = new Date(atualizadoEm);
-  if (mapaAtualizado === undefined) return edicao.toISOString();
-  const mapa = new Date(`${mapaAtualizado}T00:00:00-03:00`);
+  if (mapaAtualizado === undefined || mapaAtualizado > dataEmSaoPaulo(agora)) return edicao.toISOString();
+  // São Paulo está em UTC-3 o ano todo desde 2019, sem horário de verão.
+  const fimDoDia = new Date(`${mapaAtualizado}T23:59:59.999-03:00`);
+  const mapa = fimDoDia > agora ? agora : fimDoDia;
   return (mapa > edicao ? mapa : edicao).toISOString();
 }
 
