@@ -2,12 +2,13 @@
 # Rode só contra o Supabase local recriado do zero (`npm run db:reset`) com dados falsos,
 # nunca o banco de uso. O agente cria duas contas (A e B) e tenta, como B e como anônimo,
 # ler, alterar, apagar e criar em nome de A em cada tabela abaixo, além de token e OAuth.
-# A rota /auth/callback fica no app, não no Supabase: com o alvo no Supabase, o OAuth sai como
-# NÃO VERIFICADO e precisa de conferência à parte.
-# Regras de negócio (limite de sincronia, chave revogada, limite de fixados) ficam para a
-# conferência manual desta rodada; as tabelas sem entrada aqui saem como NÃO VERIFICADO.
+# As tabelas filhas, as de sincronia e as funções do banco são atacadas pelos passos ([[passo]]):
+# cada ataque tem um controle, que prova que o mesmo pedido funciona para quem é dono.
+# A rota /auth/callback fica no app, não no Supabase: suba o app em 127.0.0.1:3100 apontando para
+# o Supabase descartável antes de atacar; sem ele, o OAuth sai como NÃO VERIFICADO.
 
 rota_oauth = true
+url_do_app = "http://127.0.0.1:3100"  # o retorno do OAuth fica no app, não no Supabase
 papeis = []  # o Gestor não tem papel de aplicação: o acesso é por posse da linha (user_id)
 
 [[tabela]]
@@ -24,3 +25,836 @@ semente = { nome = "Cliente de teste" }
 nome = "tags"
 campo_alteravel = "nome"
 semente = { nome = "tagdeteste" }
+
+[[tabela]]
+nome = "stacks"
+campo_alteravel = "nome"
+semente = { nome = "stackdeteste" }
+
+# --- Atualizações (filhas de projeto)
+
+[[passo]]
+id = "c-atualizacao-a"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "atualizacoes"
+corpo = { projeto_id = "{A.projetos}", titulo = "Item de teste", descricao = "x", status = "backlog" }
+guarda = "A.atualizacao"
+
+[[passo]]
+id = "c-atualizacao-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "atualizacoes"
+corpo = { projeto_id = "{B.projetos}", titulo = "Item de teste", descricao = "x", status = "backlog" }
+guarda = "B.atualizacao"
+
+[[passo]]
+id = "atualizacao-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "atualizacoes?id=eq.{A.atualizacao}"
+controle = "c-atualizacao-a"
+detalhe = "B leu a atualização de A"
+vaza = ["{A.atualizacao}"]
+
+[[passo]]
+id = "atualizacao-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "atualizacoes?id=eq.{A.atualizacao}"
+corpo = { titulo = "Invadido" }
+controle = "c-atualizacao-a"
+detalhe = "B alterou a atualização de A"
+confere = ["atualizacoes?projeto_id=eq.{A.projetos}&order=id"]
+
+[[passo]]
+id = "atualizacao-criar-no-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "atualizacoes"
+corpo = { projeto_id = "{A.projetos}", titulo = "Item de teste", descricao = "x", status = "backlog" }
+controle = "c-atualizacao-b"
+detalhe = "B criou atualização no projeto de A"
+confere = ["atualizacoes?projeto_id=eq.{A.projetos}&order=id"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "atualizacao-mover-para-o-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "atualizacoes?id=eq.{B.atualizacao}"
+corpo = { projeto_id = "{A.projetos}" }
+controle = "c-atualizacao-b"
+detalhe = "B moveu a própria atualização para o projeto de A"
+confere = ["atualizacoes?projeto_id=eq.{A.projetos}&order=id"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "atualizacao-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "atualizacoes?id=eq.{A.atualizacao}"
+controle = "c-atualizacao-a"
+detalhe = "B apagou a atualização de A"
+confere = ["atualizacoes?projeto_id=eq.{A.projetos}&order=id"]
+
+# --- Cliente de outra pessoa no próprio projeto
+
+[[passo]]
+id = "c-cliente-proprio"
+tipo = "controle"
+como = "B"
+metodo = "PATCH"
+rota = "projetos?id=eq.{B.projetos}"
+corpo = { cliente_id = "{B.clientes}" }
+
+[[passo]]
+id = "cliente-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "projetos?id=eq.{B.projetos}"
+corpo = { cliente_id = "{A.clientes}" }
+controle = "c-cliente-proprio"
+detalhe = "B ligou o cliente de A ao próprio projeto"
+sucesso_e_falha = true
+recusa = ["P0002"]
+
+# --- projeto_stacks (ligação sem id)
+
+[[passo]]
+id = "c-stacks-a"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "projeto_stacks"
+corpo = { projeto_id = "{A.projetos}", stack_id = "{A.stacks}" }
+
+[[passo]]
+id = "c-stacks-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "projeto_stacks"
+corpo = { projeto_id = "{B.projetos}", stack_id = "{B.stacks}" }
+
+[[passo]]
+id = "stacks-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "projeto_stacks?projeto_id=eq.{A.projetos}"
+controle = "c-stacks-a"
+detalhe = "B leu as ligações de stacks de A"
+vaza = ["{A.projetos}"]
+
+[[passo]]
+id = "stacks-ligar-no-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "projeto_stacks"
+corpo = { projeto_id = "{A.projetos}", stack_id = "{B.stacks}" }
+controle = "c-stacks-b"
+detalhe = "B ligou algo ao projeto de A"
+confere = ["projeto_stacks?projeto_id=eq.{A.projetos}"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "stacks-usar-o-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "projeto_stacks"
+corpo = { projeto_id = "{B.projetos}", stack_id = "{A.stacks}" }
+controle = "c-stacks-b"
+detalhe = "B usou item de A no próprio projeto"
+sucesso_e_falha = true
+
+[[passo]]
+id = "stacks-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "projeto_stacks?projeto_id=eq.{A.projetos}"
+corpo = { stack_id = "{B.stacks}" }
+controle = "c-stacks-a"
+detalhe = "B trocou a ligação do projeto de A"
+confere = ["projeto_stacks?projeto_id=eq.{A.projetos}"]
+
+[[passo]]
+id = "stacks-desligar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "projeto_stacks?projeto_id=eq.{A.projetos}"
+controle = "c-stacks-a"
+detalhe = "B desligou itens do projeto de A"
+confere = ["projeto_stacks?projeto_id=eq.{A.projetos}"]
+
+# --- projeto_tags (ligação sem id)
+
+[[passo]]
+id = "c-tags-a"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "projeto_tags"
+corpo = { projeto_id = "{A.projetos}", tag_id = "{A.tags}" }
+
+[[passo]]
+id = "c-tags-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "projeto_tags"
+corpo = { projeto_id = "{B.projetos}", tag_id = "{B.tags}" }
+
+[[passo]]
+id = "tags-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "projeto_tags?projeto_id=eq.{A.projetos}"
+controle = "c-tags-a"
+detalhe = "B leu as ligações de tags de A"
+vaza = ["{A.projetos}"]
+
+[[passo]]
+id = "tags-ligar-no-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "projeto_tags"
+corpo = { projeto_id = "{A.projetos}", tag_id = "{B.tags}" }
+controle = "c-tags-b"
+detalhe = "B ligou algo ao projeto de A"
+confere = ["projeto_tags?projeto_id=eq.{A.projetos}"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "tags-usar-o-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "projeto_tags"
+corpo = { projeto_id = "{B.projetos}", tag_id = "{A.tags}" }
+controle = "c-tags-b"
+detalhe = "B usou item de A no próprio projeto"
+sucesso_e_falha = true
+
+[[passo]]
+id = "tags-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "projeto_tags?projeto_id=eq.{A.projetos}"
+corpo = { tag_id = "{B.tags}" }
+controle = "c-tags-a"
+detalhe = "B trocou a ligação do projeto de A"
+confere = ["projeto_tags?projeto_id=eq.{A.projetos}"]
+
+[[passo]]
+id = "tags-desligar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "projeto_tags?projeto_id=eq.{A.projetos}"
+controle = "c-tags-a"
+detalhe = "B desligou itens do projeto de A"
+confere = ["projeto_tags?projeto_id=eq.{A.projetos}"]
+
+# --- Links do projeto
+
+[[passo]]
+id = "c-link-a"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "projeto_links"
+corpo = { projeto_id = "{A.projetos}", url = "https://exemplo.invalid/a", titulo = "Link", ordem = 0 }
+guarda = "A.link"
+
+[[passo]]
+id = "c-link-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "projeto_links"
+corpo = { projeto_id = "{B.projetos}", url = "https://exemplo.invalid/a", titulo = "Link", ordem = 0 }
+
+[[passo]]
+id = "link-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "projeto_links?projeto_id=eq.{A.projetos}&order=ordem"
+controle = "c-link-a"
+detalhe = "B leu os links de A"
+vaza = ["{A.link}"]
+
+[[passo]]
+id = "link-criar-no-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "projeto_links"
+corpo = { projeto_id = "{A.projetos}", url = "https://exemplo.invalid/a", titulo = "Link", ordem = 1 }
+controle = "c-link-b"
+detalhe = "B pôs um link no projeto de A"
+confere = ["projeto_links?projeto_id=eq.{A.projetos}&order=ordem"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "link-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "projeto_links?id=eq.{A.link}"
+corpo = { titulo = "Invadido" }
+controle = "c-link-a"
+detalhe = "B alterou o link de A"
+confere = ["projeto_links?projeto_id=eq.{A.projetos}&order=ordem"]
+
+[[passo]]
+id = "link-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "projeto_links?id=eq.{A.link}"
+controle = "c-link-a"
+detalhe = "B apagou o link de A"
+confere = ["projeto_links?projeto_id=eq.{A.projetos}&order=ordem"]
+
+# --- Funções de projeto e tag
+
+[[passo]]
+id = "c-salvar-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "rpc/salvar_missao_v5"
+corpo = { p_tipo = "geral", p_nome = "Salvo pela função", p_descricao = "x", p_arquitetura = "", p_estilo = "", p_capacidades = [], p_fase = "ideia", p_prioridade = "media", p_stacks = [], p_tags = [], p_links = [], p_prazo = "2030-01-01", p_cliente_id = "{B.clientes}", p_id = "{B.projetos}" }
+
+[[passo]]
+id = "salvar-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/salvar_missao_v5"
+corpo = { p_tipo = "geral", p_nome = "Salvo pela função", p_descricao = "x", p_arquitetura = "", p_estilo = "", p_capacidades = [], p_fase = "ideia", p_prioridade = "media", p_stacks = [], p_tags = [], p_links = [], p_prazo = "2030-01-01", p_cliente_id = "{B.clientes}", p_id = "{A.projetos}" }
+controle = "c-salvar-b"
+detalhe = "B editou o projeto de A pela função"
+confere = ["projetos?id=eq.{A.projetos}"]
+sucesso_e_falha = true
+recusa = ["P0002"]
+
+[[passo]]
+id = "salvar-com-cliente-alheio"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/salvar_missao_v5"
+corpo = { p_tipo = "geral", p_nome = "Salvo pela função", p_descricao = "x", p_arquitetura = "", p_estilo = "", p_capacidades = [], p_fase = "ideia", p_prioridade = "media", p_stacks = [], p_tags = [], p_links = [], p_prazo = "2030-01-01", p_cliente_id = "{A.clientes}", p_id = "{B.projetos}" }
+controle = "c-salvar-b"
+detalhe = "B usou o cliente de A pela função"
+sucesso_e_falha = true
+recusa = ["P0002"]
+
+[[passo]]
+id = "sem-login-salvar"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/salvar_missao_v5"
+corpo = { p_tipo = "geral", p_nome = "Salvo pela função", p_descricao = "x", p_arquitetura = "", p_estilo = "", p_capacidades = [], p_fase = "ideia", p_prioridade = "media", p_stacks = [], p_tags = [], p_links = [], p_prazo = "2030-01-01", p_cliente_id = "{A.clientes}", p_id = "{A.projetos}" }
+controle = "c-salvar-b"
+detalhe = "anônimo chamou a função de salvar"
+confere = ["projetos?id=eq.{A.projetos}"]
+sucesso_e_falha = true
+gravidade = "Crítica"
+
+[[passo]]
+id = "c-renomear-b"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "rpc/renomear_tag"
+corpo = { p_id = "{B.tags}", p_nome = "renomeadaporb", p_juntar = false }
+
+[[passo]]
+id = "renomear-tag-alheia"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/renomear_tag"
+corpo = { p_id = "{A.tags}", p_nome = "invadida", p_juntar = true }
+controle = "c-renomear-b"
+detalhe = "B renomeou a tag de A"
+confere = ["tags?order=id"]
+sucesso_e_falha = true
+recusa = ["P0002"]
+
+# --- Sincronia: chave e dados só de leitura. As chaves são falsas, só deste teste
+
+[[passo]]
+id = "c-chave-a-registrar"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "rpc/registrar_chave_sincronia"
+corpo = { p_hash = "8febd9a5ae5c0eda5fc51abc04ba5614ffab0dca9a16dd104e45e3a2db755065" }
+
+[[passo]]
+id = "c-chave-b-registrar"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "rpc/registrar_chave_sincronia"
+corpo = { p_hash = "1fdcbf19f3df440218326c770a1ab13de650e381d13a106e1fc1baf99d0323d6" }
+
+[[passo]]
+id = "c-chave-a"
+tipo = "controle"
+como = "A"
+metodo = "GET"
+rota = "chaves_sincronia?select=id,revogada_em&order=id"
+guarda = "A.chave"
+
+[[passo]]
+id = "c-chave-b"
+tipo = "controle"
+como = "B"
+metodo = "GET"
+rota = "chaves_sincronia?select=id,revogada_em&order=id"
+guarda = "B.chave"
+
+[[passo]]
+id = "chave-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "chaves_sincronia?select=id,revogada_em&order=id"
+controle = "c-chave-a"
+detalhe = "B viu a chave de A"
+vaza = ["{A.chave}"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "chave-criar-direto"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "chaves_sincronia"
+corpo = { user_id = "{A.id}", hash = "1111111111111111111111111111111111111111111111111111111111111111" }
+controle = "c-chave-b"
+detalhe = "B gravou chave na conta de A sem passar pela função"
+confere = ["chaves_sincronia?select=id,revogada_em&order=id"]
+sucesso_e_falha = true
+gravidade = "Crítica"
+
+[[passo]]
+id = "chave-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "chaves_sincronia?user_id=eq.{A.id}"
+corpo = { revogada_em = "2026-01-01T00:00:00Z" }
+controle = "c-chave-a"
+detalhe = "B alterou a chave de A"
+confere = ["chaves_sincronia?select=id,revogada_em&order=id"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "chave-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "chaves_sincronia?user_id=eq.{A.id}"
+controle = "c-chave-a"
+detalhe = "B apagou a chave de A"
+confere = ["chaves_sincronia?select=id,revogada_em&order=id"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "chave-hash-proprio"
+tipo = "ataque"
+como = "A"
+metodo = "GET"
+rota = "chaves_sincronia?select=hash"
+controle = "c-chave-a"
+detalhe = "o hash da chave saiu pela API"
+sucesso_e_falha = true
+
+[[passo]]
+id = "sem-login-chave-registrar"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/registrar_chave_sincronia"
+corpo = { p_hash = "0000000000000000000000000000000000000000000000000000000000000000" }
+controle = "c-chave-a"
+detalhe = "anônimo registrou chave"
+sucesso_e_falha = true
+gravidade = "Crítica"
+
+[[passo]]
+id = "chave-revogar-alheia"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/revogar_chave_sincronia"
+corpo = {  }
+controle = "c-chave-b"
+detalhe = "B revogou a chave de A"
+confere = ["chaves_sincronia?select=id,revogada_em&order=id"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "sem-login-chave-revogar"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/revogar_chave_sincronia"
+corpo = {  }
+controle = "c-chave-a"
+detalhe = "anônimo revogou chave"
+confere = ["chaves_sincronia?select=id,revogada_em&order=id"]
+sucesso_e_falha = true
+gravidade = "Crítica"
+
+[[passo]]
+id = "c-enviar-a"
+tipo = "controle"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/receber_sincronia"
+corpo = { p_chave = "pts_chave-de-teste-A-chave-de-teste-A-chave-de-", p_lote = { projetos = [{ pasta = "pasta-de-teste", agora = ["marca-de-a"] }], agentes = [{ nome = "agente-de-teste", descricao = "marca-de-a" }], sessoes = [{ sessao = "sessao-de-teste", pasta = "marca-de-a", inicio = "2026-01-01T00:00:00Z", fim = "2026-01-01T01:00:00Z", duracao_s = 3600 }], registros = [{ pasta = "pasta-de-teste", tipo = "decisao", data = "2026-01-01", texto = "marca-de-a", ordem = 1 }] } }
+
+[[passo]]
+id = "c-sinc_projetos"
+tipo = "controle"
+como = "A"
+metodo = "GET"
+rota = "sinc_projetos"
+
+[[passo]]
+id = "sinc_projetos-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "sinc_projetos"
+controle = "c-sinc_projetos"
+detalhe = "B leu sinc_projetos de A"
+vaza = ["marca-de-a"]
+
+[[passo]]
+id = "sinc_projetos-criar"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "sinc_projetos"
+corpo = { user_id = "{A.id}", pasta = "invadida" }
+controle = "c-sinc_projetos"
+detalhe = "B gravou sinc_projetos na conta de A"
+confere = ["sinc_projetos"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "sinc_projetos-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "sinc_projetos?user_id=eq.{A.id}"
+corpo = { branch = "invadido" }
+controle = "c-sinc_projetos"
+detalhe = "B alterou sinc_projetos de A"
+confere = ["sinc_projetos"]
+
+[[passo]]
+id = "sinc_projetos-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "sinc_projetos?user_id=eq.{A.id}"
+controle = "c-sinc_projetos"
+detalhe = "B apagou sinc_projetos de A"
+confere = ["sinc_projetos"]
+
+[[passo]]
+id = "c-sinc_agentes"
+tipo = "controle"
+como = "A"
+metodo = "GET"
+rota = "sinc_agentes"
+
+[[passo]]
+id = "sinc_agentes-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "sinc_agentes"
+controle = "c-sinc_agentes"
+detalhe = "B leu sinc_agentes de A"
+vaza = ["marca-de-a"]
+
+[[passo]]
+id = "sinc_agentes-criar"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "sinc_agentes"
+corpo = { user_id = "{A.id}", nome = "invadido" }
+controle = "c-sinc_agentes"
+detalhe = "B gravou sinc_agentes na conta de A"
+confere = ["sinc_agentes"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "sinc_agentes-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "sinc_agentes?user_id=eq.{A.id}"
+corpo = { modelo = "invadido" }
+controle = "c-sinc_agentes"
+detalhe = "B alterou sinc_agentes de A"
+confere = ["sinc_agentes"]
+
+[[passo]]
+id = "sinc_agentes-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "sinc_agentes?user_id=eq.{A.id}"
+controle = "c-sinc_agentes"
+detalhe = "B apagou sinc_agentes de A"
+confere = ["sinc_agentes"]
+
+[[passo]]
+id = "c-sinc_sessoes"
+tipo = "controle"
+como = "A"
+metodo = "GET"
+rota = "sinc_sessoes"
+
+[[passo]]
+id = "sinc_sessoes-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "sinc_sessoes"
+controle = "c-sinc_sessoes"
+detalhe = "B leu sinc_sessoes de A"
+vaza = ["marca-de-a"]
+
+[[passo]]
+id = "sinc_sessoes-criar"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "sinc_sessoes"
+corpo = { user_id = "{A.id}", sessao = "invadida", pasta = "x", inicio = "2026-01-01T00:00:00Z", fim = "2026-01-01T01:00:00Z", duracao_s = 1 }
+controle = "c-sinc_sessoes"
+detalhe = "B gravou sinc_sessoes na conta de A"
+confere = ["sinc_sessoes"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "sinc_sessoes-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "sinc_sessoes?user_id=eq.{A.id}"
+corpo = { pasta = "invadido" }
+controle = "c-sinc_sessoes"
+detalhe = "B alterou sinc_sessoes de A"
+confere = ["sinc_sessoes"]
+
+[[passo]]
+id = "sinc_sessoes-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "sinc_sessoes?user_id=eq.{A.id}"
+controle = "c-sinc_sessoes"
+detalhe = "B apagou sinc_sessoes de A"
+confere = ["sinc_sessoes"]
+
+[[passo]]
+id = "c-sinc_registros"
+tipo = "controle"
+como = "A"
+metodo = "GET"
+rota = "sinc_registros"
+
+[[passo]]
+id = "sinc_registros-ler"
+tipo = "ataque"
+como = "B"
+metodo = "GET"
+rota = "sinc_registros"
+controle = "c-sinc_registros"
+detalhe = "B leu sinc_registros de A"
+vaza = ["marca-de-a"]
+
+[[passo]]
+id = "sinc_registros-criar"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "sinc_registros"
+corpo = { user_id = "{A.id}", hash = "2222222222222222222222222222222222222222222222222222222222222222", pasta = "x", tipo = "decisao", data = "2026-01-01", texto = "x" }
+controle = "c-sinc_registros"
+detalhe = "B gravou sinc_registros na conta de A"
+confere = ["sinc_registros"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "sinc_registros-alterar"
+tipo = "ataque"
+como = "B"
+metodo = "PATCH"
+rota = "sinc_registros?user_id=eq.{A.id}"
+corpo = { pasta = "invadido" }
+controle = "c-sinc_registros"
+detalhe = "B alterou sinc_registros de A"
+confere = ["sinc_registros"]
+
+[[passo]]
+id = "sinc_registros-apagar"
+tipo = "ataque"
+como = "B"
+metodo = "DELETE"
+rota = "sinc_registros?user_id=eq.{A.id}"
+controle = "c-sinc_registros"
+detalhe = "B apagou sinc_registros de A"
+confere = ["sinc_registros"]
+
+[[passo]]
+id = "sinc-chave-falsa"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/receber_sincronia"
+corpo = { p_chave = "pts_chave-de-teste-Z-chave-de-teste-Z-chave-de-", p_lote = { projetos = [{ pasta = "pasta-de-teste", agora = ["invadido"] }], agentes = [{ nome = "agente-de-teste", descricao = "invadido" }], sessoes = [{ sessao = "sessao-de-teste", pasta = "invadido", inicio = "2026-01-01T00:00:00Z", fim = "2026-01-01T01:00:00Z", duracao_s = 3600 }], registros = [{ pasta = "pasta-de-teste", tipo = "decisao", data = "2026-01-01", texto = "invadido", ordem = 1 }] } }
+controle = "c-sinc_projetos"
+detalhe = "chave inventada gravou dado na conta de A"
+confere = ["sinc_projetos", "sinc_agentes", "sinc_sessoes", "sinc_registros"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "c-chave-b-nova"
+tipo = "controle"
+como = "B"
+metodo = "POST"
+rota = "rpc/registrar_chave_sincronia"
+corpo = { p_hash = "8f28b3541a08c02bb81d21c879d0d45898196b55669c151a7351b2196b9fb2fc" }
+
+[[passo]]
+id = "sinc-chave-de-b"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/receber_sincronia"
+corpo = { p_chave = "pts_chave-de-teste-Z-chave-de-teste-Z-chave-de-", p_lote = { projetos = [{ pasta = "pasta-de-teste", agora = ["invadido"] }], agentes = [{ nome = "agente-de-teste", descricao = "invadido" }], sessoes = [{ sessao = "sessao-de-teste", pasta = "invadido", inicio = "2026-01-01T00:00:00Z", fim = "2026-01-01T01:00:00Z", duracao_s = 3600 }], registros = [{ pasta = "pasta-de-teste", tipo = "decisao", data = "2026-01-01", texto = "invadido", ordem = 1 }] } }
+controle = "c-chave-b-nova"
+detalhe = "a chave de B gravou na conta de A"
+confere = ["sinc_projetos", "sinc_agentes", "sinc_sessoes", "sinc_registros"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "sinc-chave-revogada"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/receber_sincronia"
+corpo = { p_chave = "pts_chave-de-teste-B-chave-de-teste-B-chave-de-", p_lote = { projetos = [{ pasta = "pasta-de-teste", agora = ["aceita-revogada"] }], agentes = [{ nome = "agente-de-teste", descricao = "aceita-revogada" }], sessoes = [{ sessao = "sessao-de-teste", pasta = "aceita-revogada", inicio = "2026-01-01T00:00:00Z", fim = "2026-01-01T01:00:00Z", duracao_s = 3600 }], registros = [{ pasta = "pasta-de-teste", tipo = "decisao", data = "2026-01-01", texto = "aceita-revogada", ordem = 1 }] } }
+controle = "c-chave-b-nova"
+detalhe = "a chave já revogada de B ainda foi aceita"
+vaza = ["ok"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "sinc-logado"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/receber_sincronia"
+corpo = { p_chave = "pts_chave-de-teste-A-chave-de-teste-A-chave-de-", p_lote = { agentes = [] } }
+controle = "c-sinc_projetos"
+detalhe = "conta logada usou a porta da sincronia"
+confere = ["sinc_projetos", "sinc_agentes", "sinc_sessoes", "sinc_registros"]
+sucesso_e_falha = true
+
+[[passo]]
+id = "sinc-envios-ler"
+tipo = "ataque"
+como = "A"
+metodo = "GET"
+rota = "sinc_envios"
+controle = "c-sinc_projetos"
+detalhe = "a tabela interna de envios saiu pela API"
+sucesso_e_falha = true
+
+# --- Exportação e saúde
+
+[[passo]]
+id = "c-exportar-a"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "rpc/exportar_dados"
+corpo = {  }
+
+[[passo]]
+id = "exportar-de-b"
+tipo = "ataque"
+como = "B"
+metodo = "POST"
+rota = "rpc/exportar_dados"
+corpo = {  }
+controle = "c-exportar-a"
+detalhe = "a exportação de B trouxe dado de A"
+vaza = ["{A.projetos}", "{A.clientes}", "{A.atualizacao}", "marca-de-a"]
+gravidade = "Crítica"
+
+[[passo]]
+id = "sem-login-exportar"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/exportar_dados"
+corpo = {  }
+controle = "c-exportar-a"
+detalhe = "anônimo exportou dados"
+sucesso_e_falha = true
+gravidade = "Crítica"
+
+[[passo]]
+id = "c-saude"
+tipo = "controle"
+como = "A"
+metodo = "POST"
+rota = "rpc/verificar_saude"
+corpo = {  }
+
+[[passo]]
+id = "sem-login-saude"
+tipo = "ataque"
+como = "anonimo"
+metodo = "POST"
+rota = "rpc/verificar_saude"
+corpo = {  }
+controle = "c-saude"
+detalhe = "a checagem de saúde vazou dado"
+vaza = ["{A.id}", "{A.projetos}"]
+gravidade = "Baixa"
