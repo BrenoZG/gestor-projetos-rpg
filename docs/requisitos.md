@@ -2,6 +2,8 @@
 
 > Versão 2.3 · Fase 3 da v2 (ADR-0012, ADR-0013, ADR-0014). Mudanças de requisito atualizam este documento **e** a matriz de rastreabilidade no fim.
 >
+> **2.3.1 (2027-01-01, limites no banco):** o banco também recusa mais de 10 tags (RF-24) ou 20 stacks (RN-15) por projeto e prazo fora de 2000 a 2100 (RF-31). Antes, só o app conferia. Nada muda na tela.
+>
 > **2.3 (2026-12-31, Painel v2 — Fase 3, Limpeza):** as tabelas e funções do jogo saem do banco (ADR-0014). O export (RF-14) deixa de trazer personagem e XP (`versao_formato` 5).
 >
 > **2.2.1 (2026-12-31, correções da auditoria):** a lista de parados passa a contar o `Mapa/` atualizado no PC, que a sincronia já envia (RN-23), e as linhas do mesmo dia no detalhe do Projeto seguem a ordem do arquivo, a mais nova primeiro (RF-40).
