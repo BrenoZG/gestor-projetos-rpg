@@ -22,7 +22,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:advisors": "supabase db advisors --local --type all --level info --fail-on warn",
+    "db:advisors": "supabase db advisors --type all --level info --fail-on warn",
     "test:e2e": "playwright test",
     "test:e2e:completo": "npm run build && playwright test"
   },
@@ -49,7 +49,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "prettier": "^3.10.3",
-    "supabase": "^2.122.0",
+    "supabase": "^3.8.0",
     "tailwindcss": "^4",
     "typescript": "^6",
     "vitest": "^5.1.2"
