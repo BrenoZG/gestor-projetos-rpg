@@ -12,7 +12,7 @@ Um deploy deste sistema tem duas partes que precisam acontecer em ordem: as migr
   1. o CI completo (`ci.yml`, chamado como workflow reutilizável);
   2. a aprovação no ambiente `production` do GitHub, que exige o dono como revisor e só aceita a `main`;
   3. `vercel pull` e `vercel build --prod`. **O build vem antes das migrations:** se ele quebrar, o banco não é tocado;
-  4. `supabase db push --remote=<URL do banco>`, pelo pooler (IPv4), só com TLS (`PGSSLMODE=require`) e com a senha do banco montada a partir de um secret do ambiente;
+  4. `supabase db push --remote=<URL do banco>`, pelo pooler (IPv4), só com TLS (`PGSSLMODE=require`, que cifra mas não confere o certificado) e com a senha do banco montada a partir de um secret do ambiente;
   5. `vercel deploy --prebuilt --prod --skip-domain`, que publica sem trocar o que está no ar;
   6. promoção, que troca o domínio explicitamente e reativa a atribuição automática do domínio, desligada pela Vercel depois de qualquer rollback;
   7. smoke test (`curl -f` em `/api/saude`);

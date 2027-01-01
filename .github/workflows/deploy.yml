@@ -61,6 +61,7 @@ jobs:
       # que o runner não tem. A senha é alfanumérica, sem escape na URL.
       # PGSSLMODE: desde a 3.1 a CLI aceita conexão sem TLS quando o TLS falha;
       # "require" faz o passo falhar em vez de mandar a senha e as migrations às claras.
+      # Não confere o certificado: protege de escuta, não de um servidor falso.
       - name: Migrations pendentes
         env:
           SUPABASE_DB_URL: postgresql://postgres.${{ vars.SUPABASE_PROJECT_REF }}:${{ secrets.SUPABASE_DB_PASSWORD }}@${{ vars.SUPABASE_POOLER_HOST }}:5432/postgres
