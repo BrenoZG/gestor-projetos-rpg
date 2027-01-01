@@ -97,7 +97,7 @@ Sem CPF, RG nem endereço (minimização, LGPD). **Privilégios:** `authenticate
 | `fase` | `text` | `NOT NULL DEFAULT 'ideia'`; `CHECK` nas 7 fases (RF-30) |
 | `fase_alterada_em` | `timestamptz` | gravada pelo trigger a cada mudança de fase |
 | `prioridade` | `text` | `alta`, `media` (padrão) ou `baixa` (RF-31) |
-| `prazo` | `date` | opcional; dia de calendário, sem hora (RN-23 compara no fuso de São Paulo) |
+| `prazo` | `date` | opcional; dia de calendário, sem hora (RN-23 compara no fuso de São Paulo); `CHECK` de 2000-01-01 a 2100-12-31 (RF-31) |
 | `fixado_hoje` | `boolean` | `DEFAULT false` (RF-34) |
 | `cliente_id` | `uuid` FK | opcional; `clientes(id) ON DELETE SET NULL` (RN-22) |
 
@@ -153,13 +153,13 @@ Um item por projeto **ou** tarefa aberta; a tela junta as duas listas em memóri
 Tabela própria, e não array no projeto: permite autocompletar (evita "Next.js" e "NextJS" coexistirem) e contar uso por stack.
 
 ### `projeto_stacks` — grão: 1 linha por par (Projeto, stack)
-PK composta `(projeto_id, stack_id)`. Ambas as FKs com `ON DELETE CASCADE`. O RLS só aceita ligar uma Missão do usuário a uma stack do mesmo usuário.
+PK composta `(projeto_id, stack_id)`. Ambas as FKs com `ON DELETE CASCADE`. O RLS só aceita ligar uma Missão do usuário a uma stack do mesmo usuário. O trigger `projeto_stacks_limite` recusa (`23514`) a 21ª; o mínimo de 1 em `dev` só é conferido em `salvar_missao_v5`.
 
 ### `tags` — grão: 1 linha por tag distinta do usuário
 Espelho de `stacks`: `nome` com 1–30 caracteres (primeira grafia, RN-05, até o dono renomear, RN-19), `nome_normalizado` com `UNIQUE (user_id, nome_normalizado)`. RLS: o dono lê, cria, altera e exclui só a tag **sem uso** (policy com `not exists` em `projeto_tags`: o delete de tag em uso afeta 0 linhas, sem erro). Privilégios (migrations `tipos_tags_links` e `renomear_tags`): `authenticated` insere e altera só `nome` e exclui; `user_id` vem da sessão, nunca do cliente.
 
 ### `projeto_tags` — grão: 1 linha por par (Projeto, tag)
-PK composta `(projeto_id, tag_id)`, as duas FKs com `ON DELETE CASCADE` e índice por `tag_id` (filtro e cascata). O RLS só aceita ligar uma Missão do usuário a uma tag do mesmo usuário.
+PK composta `(projeto_id, tag_id)`, as duas FKs com `ON DELETE CASCADE` e índice por `tag_id` (filtro e cascata). O RLS só aceita ligar uma Missão do usuário a uma tag do mesmo usuário. O trigger `projeto_tags_limite` recusa (`23514`) a 11ª.
 
 ### `projeto_links` — grão: 1 linha por link de uma Missão
 | Coluna | Tipo | Regra |
