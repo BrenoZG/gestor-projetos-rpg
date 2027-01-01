@@ -2,7 +2,7 @@
 -- tags (RF-24) e 20 stacks (RN-15) por projeto, e prazo de 2000 a 2100 (RF-31).
 -- As gravações vão direto nas tabelas, como faria quem chama a API sem o app.
 begin;
-select plan(17);
+select plan(19);
 
 insert into auth.users (id) values ('00000000-0000-4000-8000-00000000000a');
 
@@ -43,6 +43,16 @@ select lives_ok(
 select is(
   (select count(*)::int from public.projeto_tags pt join public.projetos p on p.id = pt.projeto_id where p.nome = 'Projeto cheio'),
   10, 'e o projeto continua com 10'
+);
+select is(
+  (select resultado from public.renomear_tag((select id from public.tags where nome = 'tag 2'), 'tag 1', true)),
+  'juntada', 'juntar duas tags funciona em projeto que já tem 10 (RN-19)'
+);
+select is(
+  (select array_agg(t.nome order by t.nome) from public.projeto_tags pt
+   join public.projetos p on p.id = pt.projeto_id join public.tags t on t.id = pt.tag_id where p.nome = 'Projeto cheio'),
+  array['tag 1', 'tag 10', 'tag 11', 'tag 3', 'tag 4', 'tag 5', 'tag 6', 'tag 7', 'tag 8', 'tag 9'],
+  'e o projeto fica com a tag de destino no lugar da antiga'
 );
 
 -- Stacks (RN-15)

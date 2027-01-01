@@ -13,6 +13,7 @@
 --   drop function public.conferir_limite_por_projeto();
 --   alter table public.projetos drop constraint projetos_prazo_faixa;
 --   alter table public.atualizacoes drop constraint atualizacoes_prazo_faixa;
+--   (renomear_tag pode ficar: o resultado é o mesmo da versão anterior.)
 
 alter table public.projetos
   add constraint projetos_prazo_faixa check (prazo between '2000-01-01' and '2100-12-31');
@@ -22,6 +23,7 @@ alter table public.atualizacoes
 -- Serve às tabelas de ligação com `projeto_id`; o limite vem no argumento do
 -- trigger. Roda uma vez por comando. A trava por projeto serializa duas
 -- gravações simultâneas, que de outro modo contariam 9 cada uma e dariam 11.
+-- Vale em READ COMMITTED, o isolamento que a API usa.
 create function public.conferir_limite_por_projeto()
 returns trigger
 language plpgsql
@@ -72,3 +74,59 @@ create trigger projeto_stacks_limite
 comment on table public.projeto_tags is 'Tags de cada Missão (0 a 10, garantido pelo trigger projeto_tags_limite).';
 comment on table public.projeto_stacks is
   'Stacks de cada Missão: máximo de 20 garantido pelo trigger projeto_stacks_limite; mínimo de 1 em dev, só em salvar_missao_v5.';
+
+-- Juntar tags (RN-19) ligava a tag de destino antes de desligar a antiga: um
+-- projeto com 10 tags passava por 11 e o trigger acima recusaria a junção.
+-- É a função de 20261030224621_renomear_tags.sql com só essa parte trocada;
+-- `create or replace` mantém os privilégios já concedidos.
+create or replace function public.renomear_tag(p_id uuid, p_nome text, p_juntar boolean)
+returns table (resultado text, projetos integer, destino text)
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_nome text := coalesce(btrim(p_nome), '');
+  v_projetos integer;
+  v_destino_id uuid;
+  v_destino_nome text;
+begin
+  perform 1 from public.tags t
+  where t.id = p_id and t.user_id = (select auth.uid())
+  for update;
+  if not found then
+    raise exception 'Tag não encontrada' using errcode = 'P0002';
+  end if;
+
+  select count(*)::integer into v_projetos from public.projeto_tags pt where pt.tag_id = p_id;
+
+  select t.id, t.nome into v_destino_id, v_destino_nome
+  from public.tags t
+  where t.user_id = (select auth.uid())
+    and t.nome_normalizado = lower(v_nome)
+    and t.id <> p_id
+  for update;
+
+  if v_destino_id is null then
+    update public.tags t set nome = v_nome where t.id = p_id;
+    return query select 'renomeada'::text, v_projetos, v_nome;
+    return;
+  end if;
+
+  if not coalesce(p_juntar, false) then
+    return query select 'conflito'::text, v_projetos, v_destino_nome;
+    return;
+  end if;
+
+  -- Num comando só: o limite de tags é contado depois da troca, não no meio dela.
+  with desligadas as (
+    delete from public.projeto_tags pt where pt.tag_id = p_id returning pt.projeto_id
+  )
+  insert into public.projeto_tags (projeto_id, tag_id)
+  select d.projeto_id, v_destino_id from desligadas d
+  on conflict do nothing;
+  update public.tags t set nome = v_nome where t.id = v_destino_id;
+  delete from public.tags t where t.id = p_id;
+  return query select 'juntada'::text, v_projetos, v_nome;
+end;
+$$;
