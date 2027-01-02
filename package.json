@@ -30,7 +30,7 @@
     "@dnd-kit/dom": "0.5.4",
     "@dnd-kit/react": "0.5.4",
     "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
     "@fontsource-variable/syne": "^6.0.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
